@@ -1148,8 +1148,11 @@ class VortexCoreManager:
 # en modo prueba (tests automaticos) o cli no se inicia el gestor de hardware real
 manager = None if (os.environ.get("VORTEXCORE_TEST_MODE") == "1" or _CLI_MODE) else VortexCoreManager()
 # overlay en juego con fps de presentmon
-# aviso de nuevas versiones publicadas en github
-update_checker = updater.UpdateChecker(APP_VERSION)
+# aviso e instalacion automatica de nuevas versiones publicadas en github
+update_checker = updater.UpdateChecker(
+    APP_VERSION,
+    on_auto_install=launch_update_installer if getattr(sys, "frozen", False) else None,
+)
 fps_mon = fps_monitor.FpsMonitor(fps_monitor.find_presentmon(get_app_dir()))
 # consumo de red por app y ping al servidor del juego (se enciende solo cuando se consulta)
 net_mon = net_monitor.NetMonitor(ping_func=hw_sensors.measure_ping_ms, prefer_game=fps_mon.recent_game)
@@ -1605,6 +1608,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 self._send_json(update_checker.check())
             elif action == "dismiss":
                 self._send_json(update_checker.dismiss())
+            elif action == "auto_update":
+                self._send_json(update_checker.set_auto_update(bool(data.get("enabled", True))))
             elif action == "install":
                 if not getattr(sys, "frozen", False):
                     self._send_json({"status": "error", "message": "La actualización automática solo funciona en la versión instalada."}, code=400)

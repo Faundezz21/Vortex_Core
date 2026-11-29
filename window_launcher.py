@@ -242,10 +242,21 @@ def launch_native_window():
 def launch_update_installer(setup_path: str):
     q = lambda v: str(v).replace("'", "''")
     app_exe = sys.executable
+    was_visible = False
+    try:
+        hwnd = _find_suite_window_hwnd()
+        if hwnd:
+            was_visible = bool(ctypes.windll.user32.IsWindowVisible(hwnd) and not ctypes.windll.user32.IsIconic(hwnd))
+            ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)
+    except Exception:
+        pass
+    relaunch_arg = "" if was_visible else " -ArgumentList '--minimized'"
+    verb_arg = "" if is_admin() else " -Verb RunAs"
     ps = (
-        f"Wait-Process -Id {os.getpid()} -Timeout 30 -ErrorAction SilentlyContinue; "
-        f"Start-Process -FilePath '{q(setup_path)}' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Verb RunAs -Wait; "
-        f"Start-Process -FilePath '{q(app_exe)}' -WorkingDirectory '{q(os.path.dirname(app_exe))}'"
+        f"Wait-Process -Id {os.getpid()} -Timeout 25 -ErrorAction SilentlyContinue; "
+        f"Get-Process -Name 'VortexCoreHub','PresentMon' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; "
+        f"Start-Process -FilePath '{q(setup_path)}' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'{verb_arg} -Wait; "
+        f"Start-Process -FilePath '{q(app_exe)}' -WorkingDirectory '{q(os.path.dirname(app_exe))}'{relaunch_arg}"
     )
     cmd = ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps]
     flags = 0x00000008 | 0x00000200 | CREATE_NO_WINDOW  # detached, nuevo grupo y sin ventana
@@ -258,7 +269,7 @@ def launch_update_installer(setup_path: str):
         subprocess.run(["powershell", "-NoProfile", "-Command",
                         f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{line}'}} | % {{ if ($_.ReturnValue) {{ exit 1 }} }}"],
                        creationflags=CREATE_NO_WINDOW, capture_output=True, timeout=30, check=True)
-    threading.Timer(1.5, lambda: os._exit(0)).start()
+    threading.Timer(1.2, lambda: os._exit(0)).start()
 
 
 def launch_or_focus_window():

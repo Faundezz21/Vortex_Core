@@ -12,9 +12,9 @@ import urllib.request
 REPO = "Faundezz21/Vortex_Core"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
-CHECK_EVERY_S = 6 * 3600
-RETRY_S = 30 * 60  # si falla se reintenta antes, por ejemplo cuando la ip compartida agoto el limite de la api
-FIRST_DELAY_S = 20
+CHECK_EVERY_S = 2 * 3600
+RETRY_S = 20 * 60  # si falla se reintenta antes, por ejemplo cuando la ip compartida agoto el limite de la api
+FIRST_DELAY_S = 12
 USER_AGENT = "VortexCoreHub-Updater"
 
 
@@ -177,10 +177,11 @@ def state_path() -> str:
 
 
 class UpdateChecker:
-    def __init__(self, current_version: str, notify=None, fetch=fetch_latest):
+    def __init__(self, current_version: str, notify=None, fetch=fetch_latest, on_auto_install=None):
         self.current = current_version
         self.notify = notify
         self.fetch = fetch
+        self.on_auto_install = on_auto_install
         self._lock = threading.RLock()  # reentrante: start_install consulta el estado con el candado tomado
         self._state = {"status": "pending", "current": current_version, "checked_at": None}
         self._prefs = self._load_prefs()
@@ -203,6 +204,18 @@ class UpdateChecker:
         except OSError:
             pass
 
+    def is_auto_update_enabled(self) -> bool:
+        return bool(self._prefs.get("auto_update", True))
+
+    def set_auto_update(self, enabled: bool) -> dict:
+        self._prefs["auto_update"] = bool(enabled)
+        self._save_prefs()
+        with self._lock:
+            state = dict(self._state)
+        if enabled:
+            self._maybe_auto_install(state)
+        return self.get_state()
+
     def start(self):
         threading.Thread(target=self._loop, daemon=True, name="vch-updater").start()
 
@@ -221,7 +234,20 @@ class UpdateChecker:
         with self._lock:
             self._state = state
         self._maybe_notify(state)
+        self._maybe_auto_install(state)
         return self.get_state()
+
+    def _maybe_auto_install(self, state: dict):
+        if state.get("status") != "update" or not self.is_auto_update_enabled():
+            return
+        if not callable(self.on_auto_install) or self._installing:
+            return
+        latest = state.get("latest")
+        if not latest or latest == self._prefs.get("dismissed"):
+            return
+        setup, sums = state.get("setup_url"), state.get("checksums_url")
+        if setup and sums and setup.startswith(DOWNLOAD_PREFIX) and sums.startswith(DOWNLOAD_PREFIX):
+            self.start_install(self.on_auto_install)
 
     def _maybe_notify(self, state: dict):
         latest = state.get("latest")
@@ -234,8 +260,12 @@ class UpdateChecker:
         self._save_prefs()
         if self.notify:
             try:
-                self.notify("Nueva versión de VortexCore Hub",
-                            f"La versión {latest} está disponible (tienes la {self.current}). Haz clic para verla.")
+                if self.is_auto_update_enabled() and callable(self.on_auto_install) and state.get("setup_url"):
+                    self.notify("Actualizando VortexCore Hub",
+                                f"Descargando e instalando automáticamente la versión {latest} en segundo plano…")
+                else:
+                    self.notify("Nueva versión de VortexCore Hub",
+                                f"La versión {latest} está disponible (tienes la {self.current}). Haz clic para verla.")
             except Exception:
                 pass
 
@@ -299,6 +329,7 @@ class UpdateChecker:
         with self._lock:
             state = dict(self._state)
         state["install"] = dict(self.install)
+        state["auto_update"] = self.is_auto_update_enabled()
         state["dismissed"] = bool(state.get("latest")) and state.get("latest") == self._prefs.get("dismissed")
         state["releases_url"] = RELEASES_URL
         return state
