@@ -214,12 +214,22 @@ _ACCENT_RGB = {
 
 
 def _apply_dynamic_accent():
-    global COL_CYAN, ARGB_CYAN, ARGB_CYAN_DIM, ARGB_CARD_ACTIVE
-    COL_CYAN = _rgb(96, 165, 250)
+    global COL_CYAN, ARGB_CYAN, ARGB_CYAN_DIM, ARGB_CARD_ACTIVE, ARGB_PS_BLUE
+    key = "cyan"
+    try:
+        p = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "accent.json")
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as f:
+                key = str((json.load(f) or {}).get("accent") or "cyan").lower()
+    except Exception:
+        pass
+    r, g, b = _ACCENT_RGB.get(key, _ACCENT_RGB["cyan"])
+    COL_CYAN = _rgb(r, g, b)
+    ARGB_PS_BLUE = _argb(255, r, g, b)
     ARGB_CYAN = _argb(255, 255, 255, 255)
-    ARGB_CYAN_DIM = _argb(215, 255, 255, 255)
-    ARGB_CARD_ACTIVE = _argb(255, 27, 36, 58)
-    return _argb(38, 31, 111, 224)
+    ARGB_CYAN_DIM = _argb(220, r, g, b)
+    ARGB_CARD_ACTIVE = _argb(255, 25, 33, 54)
+    return _argb(40, r, g, b)
 
 
 def _order_cfg_path() -> str:
@@ -691,7 +701,7 @@ class AudioFlyout:
                 is_def = bool(dev.get("is_default"))
                 if is_drag_card:
                     self._gp_round_rect(gp, pad + s(2), cy + s(6), pad + card_w + s(2), cy + card_h + s(6), s(14), _argb(120, 0, 0, 0))
-                border = ARGB_WHITE if (is_def or is_drag_card) else ARGB_BORDER
+                border = ARGB_CYAN_DIM if (is_def or is_drag_card) else ARGB_BORDER
                 card_bg = ARGB_CARD_ACTIVE if (is_def or is_drag_card) else ARGB_CARD
                 self._gp_round_rect(gp, pad, cy, pad + card_w, cy + card_h, s(14), card_bg, border, 1.8 if (is_def or is_drag_card) else 1.0)
                 self._gp_round_rect(gp, pad + s(12), cy + s(1), pad + card_w - s(12), cy + s(2), 0, ARGB_GLASS_TOP)
