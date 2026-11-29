@@ -160,28 +160,49 @@ def _argb(a: int, r: int, g: int, b: int) -> int:
     return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
 
 
-# Colores GDI (texto/fondo) y ARGB GDI+ (2026 Obsidian Glass)
-COL_BG = _rgb(5, 6, 10)
-COL_TEXT = _rgb(248, 250, 252)
-COL_MUTED = _rgb(148, 163, 184)
-COL_CYAN = _rgb(34, 211, 238)
-COL_RED = _rgb(244, 63, 94)
+# Paleta PlayStation 5 Console Glass (Indigo-Obsidian + Píldoras Blancas #FFFFFF + Azul PS5 #1f6fe0)
+COL_BG = _rgb(13, 18, 32)         # #0d1220
+COL_TEXT = _rgb(244, 246, 251)    # #f4f6fb
+COL_DARK_TEXT = _rgb(11, 13, 20)  # #0b0d14
+COL_MUTED = _rgb(154, 163, 184)   # #9aa3b8
+COL_CYAN = _rgb(96, 165, 250)     # #60a5fa
+COL_RED = _rgb(248, 113, 113)     # #f87171
 
-ARGB_BG = _argb(255, 5, 6, 10)
-ARGB_CARD = _argb(255, 13, 16, 25)
-ARGB_CARD_ACTIVE = _argb(255, 17, 25, 40)
-ARGB_SUBPANEL = _argb(255, 9, 11, 18)
-ARGB_BORDER = _argb(255, 32, 39, 56)
-ARGB_GLASS_TOP = _argb(28, 255, 255, 255)
-ARGB_CYAN = _argb(255, 34, 211, 238)
-ARGB_CYAN_DIM = _argb(150, 34, 211, 238)
-ARGB_TRACK = _argb(255, 32, 39, 56)
-ARGB_TEXT = _argb(255, 248, 250, 252)
-ARGB_MUTED = _argb(255, 148, 163, 184)
-ARGB_RED = _argb(255, 244, 63, 94)
-ARGB_BTN = _argb(255, 20, 24, 37)
+ARGB_BG = _argb(255, 13, 18, 32)
+ARGB_CARD = _argb(255, 21, 28, 46)        # #151c2e
+ARGB_CARD_ACTIVE = _argb(255, 27, 36, 58) # #1b243a
+ARGB_SUBPANEL = _argb(255, 11, 15, 27)    # #0b0f1b
+ARGB_BORDER = _argb(255, 38, 49, 77)      # #26314d
+ARGB_WHITE = _argb(255, 255, 255, 255)
+ARGB_PS_BLUE = _argb(255, 31, 111, 224)   # #1f6fe0
+ARGB_GLASS_TOP = _argb(24, 255, 255, 255)
+ARGB_CYAN = _argb(255, 255, 255, 255)
+ARGB_CYAN_DIM = _argb(215, 255, 255, 255)
+ARGB_TRACK = _argb(255, 42, 53, 82)
+ARGB_TEXT = _argb(255, 244, 246, 251)
+ARGB_MUTED = _argb(255, 154, 163, 184)
+ARGB_RED = _argb(255, 248, 113, 113)
+ARGB_BTN = _argb(255, 29, 38, 62)
 ARGB_SCROLL_TRACK = _argb(80, 36, 44, 62)
-ARGB_SCROLL_THUMB = _argb(190, 120, 140, 170)
+ARGB_SCROLL_THUMB = _argb(190, 148, 163, 184)
+
+
+def _clean_audio_device_name(name: str) -> str:
+    """Limpia sufijos largos de drivers de audio para que el nombre se vea moderno y sin cortes."""
+    raw = str(name or "Dispositivo de audio").strip()
+    replacements = (
+        ("(HD Audio Driver for Display Audio)", "(Monitor HDMI/DP)"),
+        ("(NVIDIA High Definition Audio)", "(Audio Monitor)"),
+        ("(AMD High Definition Audio Device)", "(Audio Monitor)"),
+        ("(Intel(R) Display Audio)", "(Audio Monitor)"),
+        ("(Realtek(R) Audio)", "(Integrado)"),
+        ("(Realtek High Definition Audio)", "(Integrado)"),
+    )
+    for old, new in replacements:
+        if old.lower() in raw.lower():
+            idx = raw.lower().find(old.lower())
+            raw = (raw[:idx].strip() + " " + new).strip()
+    return raw
 
 _ACCENT_RGB = {
     "cyan": (34, 211, 238),
@@ -194,20 +215,11 @@ _ACCENT_RGB = {
 
 def _apply_dynamic_accent():
     global COL_CYAN, ARGB_CYAN, ARGB_CYAN_DIM, ARGB_CARD_ACTIVE
-    key = "cyan"
-    try:
-        p = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "accent.json")
-        if os.path.isfile(p):
-            with open(p, encoding="utf-8") as f:
-                key = str((json.load(f) or {}).get("accent") or "cyan").lower()
-    except Exception:
-        pass
-    r, g, b = _ACCENT_RGB.get(key, _ACCENT_RGB["cyan"])
-    COL_CYAN = _rgb(r, g, b)
-    ARGB_CYAN = _argb(255, r, g, b)
-    ARGB_CYAN_DIM = _argb(145, r, g, b)
-    ARGB_CARD_ACTIVE = _argb(255, min(255, 12 + r // 11), min(255, 15 + g // 11), min(255, 24 + b // 11))
-    return _argb(36, r, g, b)
+    COL_CYAN = _rgb(96, 165, 250)
+    ARGB_CYAN = _argb(255, 255, 255, 255)
+    ARGB_CYAN_DIM = _argb(215, 255, 255, 255)
+    ARGB_CARD_ACTIVE = _argb(255, 27, 36, 58)
+    return _argb(38, 31, 111, 224)
 
 
 def _order_cfg_path() -> str:
@@ -357,18 +369,25 @@ class AudioFlyout:
             data = self.get_data_cb() or {}
             devs = apply_device_order(list(data.get("devices") or []))
             for d in devs:
+                d["name"] = _clean_audio_device_name(d.get("name", "Audio"))
                 raw_apps = d.get("apps") or []
                 seen_names = set()
                 dedup = []
+                is_def = bool(d.get("is_default"))
                 for ap in raw_apps:
                     nm = str(ap.get("display_name") or ap.get("name") or "App").strip().lower()
                     if nm in seen_names:
+                        continue
+                    # En dispositivos de salida INACTIVOS, ocultar "Sonidos del Sistema" vacío para no saturar la ventana
+                    if not is_def and ("sonidos del sistema" in nm or "system sounds" in nm):
                         continue
                     seen_names.add(nm)
                     dedup.append(ap)
                 d["apps"] = dedup
             self._devices = devs
             self._mic = data.get("mic")
+            if self._mic and isinstance(self._mic, dict):
+                self._mic["name"] = _clean_audio_device_name(self._mic.get("name", "Micrófono"))
             self._peripherals = list(data.get("peripherals") or [])
             self._eq = dict(data.get("eq") or {"enabled": True, "preset": "fps"})
         except Exception:
@@ -561,7 +580,7 @@ class AudioFlyout:
 
         pct_c = max(0, min(max_val, int(pct)))
         fill_w = (x2 - x1) * pct_c / float(max(1, max_val))
-        col = ARGB_MUTED if muted else ARGB_CYAN
+        col = ARGB_MUTED if muted else ARGB_WHITE
         if fill_w > 1:
             self._gp_round_rect(gp, x1, ty1, x1 + fill_w, ty2, th / 2.0, col)
 
@@ -570,15 +589,16 @@ class AudioFlyout:
             mid_x = float(x1) + (x2 - x1) * (100.0 / float(max_val))
             self._gp_round_rect(gp, mid_x - 1.0, ty1 - 2.0, mid_x + 1.0, ty2 + 2.0, 1.0, ARGB_MUTED)
 
-        r = float(max(5, s(6)))
+        # Thumb estilo PS5: círculo blanco con anillo azul PlayStation (#1f6fe0)
+        r = float(max(5, s(6.5)))
         cx = float(x1) + fill_w
         br = ctypes.c_void_p()
-        gdiplus.GdipCreateSolidFill(ARGB_TEXT if not muted else ARGB_MUTED, ctypes.byref(br))
+        gdiplus.GdipCreateSolidFill(ARGB_WHITE if not muted else ARGB_MUTED, ctypes.byref(br))
         gdiplus.GdipFillEllipse(gp, br, cx - r, float(y_mid) - r, r * 2.0, r * 2.0)
         gdiplus.GdipDeleteBrush(br)
 
         pen = ctypes.c_void_p()
-        gdiplus.GdipCreatePen1(col, ctypes.c_float(1.5), 2, ctypes.byref(pen))
+        gdiplus.GdipCreatePen1(ARGB_PS_BLUE if not muted else ARGB_TRACK, ctypes.c_float(2.2), 2, ctypes.byref(pen))
         gdiplus.GdipDrawEllipse(gp, pen, cx - r, float(y_mid) - r, r * 2.0, r * 2.0)
         gdiplus.GdipDeletePen(pen)
 
@@ -671,15 +691,15 @@ class AudioFlyout:
                 is_def = bool(dev.get("is_default"))
                 if is_drag_card:
                     self._gp_round_rect(gp, pad + s(2), cy + s(6), pad + card_w + s(2), cy + card_h + s(6), s(14), _argb(120, 0, 0, 0))
-                border = ARGB_CYAN if is_drag_card else (ARGB_CYAN_DIM if is_def else ARGB_BORDER)
+                border = ARGB_WHITE if (is_def or is_drag_card) else ARGB_BORDER
                 card_bg = ARGB_CARD_ACTIVE if (is_def or is_drag_card) else ARGB_CARD
-                self._gp_round_rect(gp, pad, cy, pad + card_w, cy + card_h, s(13), card_bg, border, 1.4 if is_drag_card else 1.0)
+                self._gp_round_rect(gp, pad, cy, pad + card_w, cy + card_h, s(14), card_bg, border, 1.8 if (is_def or is_drag_card) else 1.0)
                 self._gp_round_rect(gp, pad + s(12), cy + s(1), pad + card_w - s(12), cy + s(2), 0, ARGB_GLASS_TOP)
 
                 grip_x = pad + s(13)
                 grip_y = cy + s(12)
                 br_g = ctypes.c_void_p()
-                gdiplus.GdipCreateSolidFill(ARGB_CYAN if is_drag_card else ARGB_MUTED, ctypes.byref(br_g))
+                gdiplus.GdipCreateSolidFill(ARGB_WHITE if is_drag_card else ARGB_MUTED, ctypes.byref(br_g))
                 for gr in range(3):
                     for gc in range(2):
                         gdiplus.GdipFillEllipse(
@@ -691,13 +711,13 @@ class AudioFlyout:
                 gdiplus.GdipDeleteBrush(br_g)
 
                 name_x1 = pad + s(27)
-                name_x2 = pad + card_w - (s(66) if is_def else s(14))
+                name_x2 = pad + card_w - (s(68) if is_def else s(14))
                 self._draw_text(hdc, dev.get("name", "Audio"), name_x1, cy + s(7), name_x2, cy + s(29), COL_TEXT, f_dev)
 
                 if is_def:
-                    ax1, ay1, ax2, ay2 = pad + card_w - s(60), cy + s(9), pad + card_w - s(10), cy + s(25)
-                    self._gp_round_rect(gp, ax1, ay1, ax2, ay2, s(8), argb_acc_soft, ARGB_CYAN_DIM, 1.0)
-                    self._draw_text(hdc, "ACTIVO", ax1, ay1, ax2, ay2, COL_CYAN, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
+                    ax1, ay1, ax2, ay2 = pad + card_w - s(62), cy + s(8), pad + card_w - s(10), cy + s(26)
+                    self._gp_round_rect(gp, ax1, ay1, ax2, ay2, s(9), ARGB_WHITE, ARGB_WHITE, 1.0)
+                    self._draw_text(hdc, "ACTIVO", ax1, ay1, ax2, ay2, COL_DARK_TEXT, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
 
                 if not is_drag_card:
                     self._hit_regions.append({
@@ -784,20 +804,21 @@ class AudioFlyout:
             if floating:
                 _render_card(*floating, is_drag_card=True)
 
-        # Selector rápido de perfil EQ en el flyout
+        # Selector rápido de perfil EQ en el flyout (estilo barra segmentada PS5)
         if self.set_eq_cb:
             eq_presets = [("fps", "FPS"), ("bass", "Bass"), ("music", "Música"), ("movie", "Cine"), ("flat", "Plano")]
             active_p = (self._eq.get("preset") or "flat") if self._eq.get("enabled", True) else "flat"
-            gap = s(6)
-            pw = (card_w - gap * (len(eq_presets) - 1)) / float(len(eq_presets))
-            px = float(pad)
+            self._gp_round_rect(gp, pad, y, pad + card_w, y + s(32), s(10), ARGB_SUBPANEL, ARGB_BORDER, 1.0)
+            pw = (card_w - s(6)) / float(len(eq_presets))
+            px = float(pad + s(3))
             for key, lbl in eq_presets:
                 is_act = (active_p == key)
-                self._gp_round_rect(gp, px, y, px + pw, y + s(28), s(8), ARGB_CARD_ACTIVE if is_act else ARGB_BTN, ARGB_CYAN if is_act else ARGB_BORDER, 1.0)
-                self._draw_text(hdc, lbl, px, y, px + pw, y + s(28), COL_CYAN if is_act else COL_MUTED, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
-                self._hit_regions.append({"rect": (px, y, px + pw, y + s(28)), "type": "set_eq", "preset": key})
-                px += pw + gap
-            y += s(36)
+                if is_act:
+                    self._gp_round_rect(gp, px, y + s(3), px + pw - s(1), y + s(29), s(7), ARGB_WHITE, ARGB_WHITE, 1.0)
+                self._draw_text(hdc, lbl, px, y + s(3), px + pw - s(1), y + s(29), COL_DARK_TEXT if is_act else COL_MUTED, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
+                self._hit_regions.append({"rect": (px, y + s(3), px + pw - s(1), y + s(29)), "type": "set_eq", "preset": key})
+                px += pw
+            y += s(38)
 
         # Batería de periféricos inalámbricos
         if self._peripherals:
@@ -819,14 +840,14 @@ class AudioFlyout:
                 if is_muted:
                     self._gp_round_rect(gp, ix + isize - s(5), iy + isize - s(5), ix + isize + s(1), iy + isize + s(1), s(3), ARGB_RED)
 
-        # Cabecera fija superior estilo Inicio
-        self._fill_rect_gdi(hdc, 0, 0, w, s(36), COL_BG)
-        self._gp_round_rect(gp, 0, s(35), w, s(36), 0, ARGB_BORDER)
-        self._gp_round_rect(gp, s(12), s(15), s(18), s(21), s(3), ARGB_CYAN)
-        self._draw_text(hdc, "VORTEX AUDIO", s(24), 0, s(190), s(35), COL_TEXT, f_title)
-        hub_x1, hub_y1, hub_x2, hub_y2 = w - s(110), s(6), w - s(10), s(29)
-        self._gp_round_rect(gp, hub_x1, hub_y1, hub_x2, hub_y2, s(8), argb_acc_soft, ARGB_CYAN_DIM)
-        self._draw_text(hdc, "Abrir Hub ↗", hub_x1, hub_y1, hub_x2, hub_y2, COL_CYAN, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
+        # Cabecera fija superior estilo PS5
+        self._fill_rect_gdi(hdc, 0, 0, w, s(38), COL_BG)
+        self._gp_round_rect(gp, 0, s(37), w, s(38), 0, ARGB_BORDER)
+        self._gp_round_rect(gp, s(12), s(15), s(19), s(22), s(3.5), _argb(255, 74, 222, 128))
+        self._draw_text(hdc, "VORTEX AUDIO", s(26), 0, s(190), s(37), COL_TEXT, f_title)
+        hub_x1, hub_y1, hub_x2, hub_y2 = w - s(112), s(6), w - s(10), s(31)
+        self._gp_round_rect(gp, hub_x1, hub_y1, hub_x2, hub_y2, s(12), ARGB_WHITE, ARGB_WHITE)
+        self._draw_text(hdc, "Abrir Hub ↗", hub_x1, hub_y1, hub_x2, hub_y2, COL_DARK_TEXT, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
         self._hit_regions.append({"rect": (hub_x1, hub_y1, hub_x2, hub_y2), "type": "open_hub"})
 
         # Barra de scroll visual a la derecha cuando hay contenido extra
@@ -843,7 +864,7 @@ class AudioFlyout:
             self._gp_round_rect(gp, sb_x1, thumb_y, sb_x2, thumb_y + thumb_h, s(2), ARGB_SCROLL_THUMB)
 
         # Borde exterior sutil anti-aliased
-        self._gp_round_rect(gp, 0.5, 0.5, w - 1.5, h - 1.5, s(8), None, ARGB_BORDER, 1.0)
+        self._gp_round_rect(gp, 0.5, 0.5, w - 1.5, h - 1.5, s(12), None, _argb(255, 52, 66, 102), 1.2)
 
         gdiplus.GdipDeleteGraphics(gp)
         gdi32.BitBlt(hdc_win, 0, 0, w, h, hdc, 0, 0, SRCCOPY)
