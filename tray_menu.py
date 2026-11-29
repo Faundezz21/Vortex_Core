@@ -137,7 +137,7 @@ def _argb(a: int, r: int, g: int, b: int) -> int:
     return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
 
 
-# Paleta PlayStation 5 Console Glass con soporte dinámico del Color de Acento elegido en Ajustes
+# paleta playstation 5 console glass con soporte dinamico del color de acento elegido en ajustes
 COL_BG = _rgb(13, 18, 32)          # #0d1220
 COL_TEXT = _rgb(244, 246, 251)     # #f4f6fb
 COL_DARK_TEXT = _rgb(11, 13, 20)   # #0b0d14 (texto sobre píldora blanca PS5)
@@ -298,12 +298,12 @@ class TrayPopupMenu:
         s = self._s
         displays = (self._state.get("displays") or [])[:4]
         hz_opts = self._pick_tray_hz_options()
-        ch = s(30)  # Cabecera de tarjeta + botón Identificar
+        ch = s(30)  # cabecera de tarjeta y boton identificar
         if hz_opts:
-            ch += s(36)  # Selector segmentado de Hz
+            ch += s(36)  # selector segmentado de hz
         if displays:
-            ch += len(displays) * s(46) + s(4)  # Tarjetas de monitor de 2 líneas (sin truncar)
-        ch += s(34) + s(8)  # Selector segmentado de proyección (Extender / Solo 1 / Solo 2 / Duplicar)
+            ch += len(displays) * s(46) + s(4)  # tarjetas de monitor de 2 lineas
+        ch += s(34) + s(8)  # selector segmentado de proyeccion
         return ch
 
     def _refresh_and_position(self):
@@ -317,12 +317,12 @@ class TrayPopupMenu:
             self._state = {}
         s = self._s
         disp_card_h = self._compute_display_card_height()
-        h = s(14) + s(26) + s(8) + s(36) + s(10)  # Header + Abrir Hub
-        h += s(68) + s(8)  # Tarjeta Energía
-        h += s(68) + s(8)  # Tarjeta Refrigeración
-        h += disp_card_h + s(8)  # Tarjeta Pantallas y Hz
-        h += s(114) + s(10)  # Tarjeta Switches (3 filas)
-        h += s(36) + s(14)  # Fila inferior (Liberar RAM + Salir)
+        h = s(14) + s(26) + s(8) + s(36) + s(10)  # cabecera y boton abrir hub
+        h += s(68) + s(8)  # tarjeta energia
+        h += s(68) + s(8)  # tarjeta refrigeracion
+        h += disp_card_h + s(8)  # tarjeta pantallas y hz
+        h += s(114) + s(10)  # tarjeta switches
+        h += s(36) + s(14)  # fila inferior liberar ram y salir
 
         self._win_w = s(368)
         self._win_h = h
@@ -417,7 +417,7 @@ class TrayPopupMenu:
             idx = len(self._hit_regions)
             hov = (idx == self._hover_idx)
             if active:
-                # Píldora activa estilo PS5: fondo blanco puro y texto oscuro en negrita
+                # pildora activa estilo ps5: fondo blanco puro y texto oscuro en negrita
                 bg = ARGB_PILL_WHITE
                 bd = ARGB_PILL_WHITE
                 fg = COL_DARK_TEXT
@@ -438,7 +438,7 @@ class TrayPopupMenu:
             self._draw_text(hdc, text, x1 + s(4), y1, x2 - s(4), y2, fg, f_pill, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
             self._hit_regions.append({"rect": (x1, y1, x2, y2), "action": act, "payload": payload})
 
-        # 1. Cabecera superior: Punto verde + VORTEXCORE HUB + Pastilla térmica CPU/GPU
+        # 1. cabecera superior: punto verde + vortexcore hub + pastilla termica cpu/gpu
         br_dot = ctypes.c_void_p()
         gdiplus.GdipCreateSolidFill(ARGB_GREEN, ctypes.byref(br_dot))
         gdiplus.GdipFillEllipse(gp, br_dot, ctypes.c_float(pad + s(2)), ctypes.c_float(y + s(8)), ctypes.c_float(s(8)), ctypes.c_float(s(8)))
@@ -455,11 +455,11 @@ class TrayPopupMenu:
         self._draw_text(hdc, temp_str, pad + cw - tw + s(6), y, pad + cw - s(6), y + s(24), t_col, f_sec, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
         y += s(34)
 
-        # Botón principal estilo PS5 (Píldora blanca de alto contraste)
+        # boton principal estilo ps5 (pildora blanca de alto contraste)
         _add_ps5_pill(pad, y, pad + cw, y + s(36), s(18), "Abrir VortexCore Hub  ↗", "open_hub", active=True)
         y += s(46)
 
-        # 2. Tarjeta Bento: Modo de energía (contenedor segmentado .seg estilo PS5)
+        # 2. tarjeta bento: modo de energia (contenedor segmentado .seg estilo ps5)
         self._gp_round_rect(gp, pad, y, pad + cw, y + s(68), s(14), ARGB_CARD, ARGB_CARD_BORDER, 1.0)
         self._draw_text(hdc, "MODO DE ENERGÍA", pad + s(12), y + s(6), pad + cw - s(12), y + s(22), COL_MUTED, f_sec)
         in_pad = pad + s(10)
@@ -474,7 +474,7 @@ class TrayPopupMenu:
             _add_ps5_pill(px, y + s(28), px + pw, y + s(56), s(8), lbl, "set_profile", k, active=act, subtle=not act)
         y += s(76)
 
-        # 3. Tarjeta Bento: Refrigeración (.seg estilo PS5)
+        # 3. tarjeta bento: refrigeracion (.seg estilo ps5)
         self._gp_round_rect(gp, pad, y, pad + cw, y + s(68), s(14), ARGB_CARD, ARGB_CARD_BORDER, 1.0)
         self._draw_text(hdc, "REFRIGERACIÓN", pad + s(12), y + s(6), pad + cw - s(12), y + s(22), COL_MUTED, f_sec)
         self._gp_round_rect(gp, in_pad, y + s(25), in_pad + in_w, y + s(59), s(10), ARGB_SEG_BG)
@@ -484,7 +484,7 @@ class TrayPopupMenu:
         _add_ps5_pill(in_pad + s(5) + fw, y + s(28), in_pad + in_w - s(3), y + s(56), s(8), "Máximo (100%)", "set_fan", "max", active=is_turbo, subtle=not is_turbo)
         y += s(76)
 
-        # 4. Tarjeta Bento: Pantallas y Frecuencia (Hz)
+        # 4. tarjeta bento: pantallas y frecuencia (hz)
         disp_card_h = self._compute_display_card_height()
         self._gp_round_rect(gp, pad, y, pad + cw, y + disp_card_h, s(14), ARGB_CARD, ARGB_CARD_BORDER, 1.0)
         cur_hz = int(self._state.get("current_hz") or 0)
@@ -493,7 +493,7 @@ class TrayPopupMenu:
         _add_ps5_pill(pad + cw - s(86), y + s(5), pad + cw - s(10), y + s(25), s(10), "Identificar", "identify_displays")
         dy = y + s(30)
 
-        # Selector segmentado de Hz para los monitores activos
+        # selector segmentado de hz para los monitores activos
         hz_opts = self._pick_tray_hz_options()
         if hz_opts:
             self._gp_round_rect(gp, in_pad, dy, in_pad + in_w, dy + s(30), s(9), ARGB_SEG_BG)
@@ -504,7 +504,7 @@ class TrayPopupMenu:
                 _add_ps5_pill(hx, dy + s(3), hx + hw - s(1), dy + s(27), s(7), f"{hz_val} Hz", "set_hz", hz_val, active=is_cur_hz, subtle=not is_cur_hz)
             dy += s(36)
 
-        # Tarjetas individuales de 2 líneas por cada monitor (sin texto truncado)
+        # tarjetas individuales de 2 lineas por cada monitor (sin texto truncado)
         displays = (self._state.get("displays") or [])[:4]
         active_count = sum(1 for d in displays if d.get("attached"))
         for idx, d in enumerate(displays, 1):
@@ -546,7 +546,7 @@ class TrayPopupMenu:
         if displays:
             dy += s(4)
 
-        # Barra segmentada de modo de proyección
+        # barra segmentada de modo de proyeccion
         self._gp_round_rect(gp, in_pad, dy, in_pad + in_w, dy + s(30), s(9), ARGB_SEG_BG)
         proj_modes = [("extend", "Extender"), ("internal", "Solo 1"), ("external", "Solo 2"), ("clone", "Duplicar")]
         pm_w = (in_w - s(6)) / 4.0
@@ -555,7 +555,7 @@ class TrayPopupMenu:
             _add_ps5_pill(px, dy + s(3), px + pm_w - s(1), dy + s(27), s(7), pl, "set_projection", pk, subtle=True)
         y += disp_card_h + s(8)
 
-        # 5. Tarjeta Bento: Switches rápidos estilo PS5 (azul #1f6fe0 con círculo blanco)
+        # 5. tarjeta bento: switches rapidos estilo ps5 (azul #1f6fe0 con circulo blanco)
         self._gp_round_rect(gp, pad, y, pad + cw, y + s(114), s(14), ARGB_CARD, ARGB_CARD_BORDER, 1.0)
         ry = y + s(6)
 
@@ -586,12 +586,12 @@ class TrayPopupMenu:
         _add_switch_row("Temperatura en icono de bandeja", "toggle_temp_icon", bool(self._state.get("temp_icon")), is_last=True)
         y += s(124)
 
-        # 6. Fila inferior de 2 columnas: Liberar RAM + Salir (compacto y moderno)
+        # 6. fila inferior de 2 columnas: liberar ram + salir (compacto y moderno)
         bw = (cw - s(8)) / 2.0
         _add_ps5_pill(pad, y, pad + bw, y + s(36), s(18), "Liberar RAM", "clean_ram")
         _add_ps5_pill(pad + bw + s(8), y, pad + cw, y + s(36), s(18), "Salir", "exit_app", danger=True)
 
-        # Marco exterior estilo PS5
+        # marco exterior estilo ps5
         self._gp_round_rect(gp, 0.5, 0.5, w - 1.5, h - 1.5, s(14), None, ARGB_OUTER_BORDER, 1.2)
 
         gdiplus.GdipDeleteGraphics(gp)

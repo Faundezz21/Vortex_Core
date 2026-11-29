@@ -26,7 +26,7 @@ try:
 except Exception:
     dwmapi = None
 
-# Tipos explícitos de 64 bits para evitar OverflowError en Win32 / GDI+
+# tipos explicitos de 64 bits para evitar overflowerror en win32 / gdi+
 user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 user32.DefWindowProcW.restype = ctypes.c_ssize_t
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
@@ -38,7 +38,7 @@ user32.DrawIconEx.restype = wintypes.BOOL
 shell32.ExtractIconExW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.HICON), ctypes.POINTER(wintypes.HICON), wintypes.UINT]
 shell32.ExtractIconExW.restype = wintypes.UINT
 
-# Firmas GDI+ (64-bit safe)
+# firmas gdi+ (64-bit safe)
 gdiplus.GdiplusStartup.argtypes = [ctypes.POINTER(ctypes.c_ulonglong), ctypes.c_void_p, ctypes.c_void_p]
 gdiplus.GdiplusStartup.restype = ctypes.c_int
 gdiplus.GdipCreateFromHDC.argtypes = [wintypes.HDC, ctypes.POINTER(ctypes.c_void_p)]
@@ -160,7 +160,7 @@ def _argb(a: int, r: int, g: int, b: int) -> int:
     return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
 
 
-# Paleta PlayStation 5 Console Glass (Indigo-Obsidian + Píldoras Blancas #FFFFFF + Azul PS5 #1f6fe0)
+# paleta playstation 5 console glass (indigo-obsidian + pildoras blancas #ffffff + azul ps5 #1f6fe0)
 COL_BG = _rgb(13, 18, 32)         # #0d1220
 COL_TEXT = _rgb(244, 246, 251)    # #f4f6fb
 COL_DARK_TEXT = _rgb(11, 13, 20)  # #0b0d14
@@ -388,7 +388,7 @@ class AudioFlyout:
                     nm = str(ap.get("display_name") or ap.get("name") or "App").strip().lower()
                     if nm in seen_names:
                         continue
-                    # En dispositivos de salida INACTIVOS, ocultar "Sonidos del Sistema" vacío para no saturar la ventana
+                    # en dispositivos de salida inactivos, ocultar "sonidos del sistema" vacio para no saturar la ventana
                     if not is_def and ("sonidos del sistema" in nm or "system sounds" in nm):
                         continue
                     seen_names.add(nm)
@@ -532,7 +532,7 @@ class AudioFlyout:
         ox = float(cx) - 8.0 * u
         oy = float(cy) - 8.0 * u
 
-        # Cuerpo del altavoz
+        # cuerpo del altavoz
         path = ctypes.c_void_p()
         gdiplus.GdipCreatePath(0, ctypes.byref(path))
         pts = [
@@ -594,12 +594,12 @@ class AudioFlyout:
         if fill_w > 1:
             self._gp_round_rect(gp, x1, ty1, x1 + fill_w, ty2, th / 2.0, col)
 
-        # Marca sutil al 100% cuando el slider permite boost hasta 200%
+        # marca sutil al 100% cuando el slider permite boost hasta 200%
         if max_val > 100:
             mid_x = float(x1) + (x2 - x1) * (100.0 / float(max_val))
             self._gp_round_rect(gp, mid_x - 1.0, ty1 - 2.0, mid_x + 1.0, ty2 + 2.0, 1.0, ARGB_MUTED)
 
-        # Thumb estilo PS5: círculo blanco con anillo azul PlayStation (#1f6fe0)
+        # thumb estilo ps5: circulo blanco con anillo azul playstation (#1f6fe0)
         r = float(max(5, s(6.5)))
         cx = float(x1) + fill_w
         br = ctypes.c_void_p()
@@ -653,7 +653,7 @@ class AudioFlyout:
 
         icon_draws = []  # diferir DrawIconEx para que quede nítido sobre el subpanel
 
-        # Tarjeta compacta de micrófono (si hay entrada de audio activa)
+        # tarjeta compacta de microfono (si hay entrada de audio activa)
         if self._mic:
             mic = self._mic
             mic_h = s(66)
@@ -814,7 +814,7 @@ class AudioFlyout:
             if floating:
                 _render_card(*floating, is_drag_card=True)
 
-        # Selector rápido de perfil EQ en el flyout (estilo barra segmentada PS5)
+        # selector rapido de perfil eq en el flyout (estilo barra segmentada ps5)
         if self.set_eq_cb:
             eq_presets = [("fps", "FPS"), ("bass", "Bass"), ("music", "Música"), ("movie", "Cine"), ("flat", "Plano")]
             active_p = (self._eq.get("preset") or "flat") if self._eq.get("enabled", True) else "flat"
@@ -830,7 +830,7 @@ class AudioFlyout:
                 px += pw
             y += s(38)
 
-        # Batería de periféricos inalámbricos
+        # bateria de perifericos inalambricos
         if self._peripherals:
             parts = []
             for pdev in self._peripherals[:2]:
@@ -843,14 +843,14 @@ class AudioFlyout:
             self._draw_text(hdc, bat_text, pad + s(10), y, pad + card_w - s(10), y + s(26), COL_TEXT, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
             y += s(32)
 
-        # Dibujar iconos reales de apps (.exe) sobre el DC
+        # dibujar iconos reales de apps (.exe) sobre el dc
         for ix, iy, isize, hicon, is_muted in icon_draws:
             if iy + isize > s(36) and iy < h:
                 user32.DrawIconEx(hdc, int(ix), int(iy), hicon, int(isize), int(isize), 0, 0, DI_NORMAL)
                 if is_muted:
                     self._gp_round_rect(gp, ix + isize - s(5), iy + isize - s(5), ix + isize + s(1), iy + isize + s(1), s(3), ARGB_RED)
 
-        # Cabecera fija superior estilo PS5
+        # cabecera fija superior estilo ps5
         self._fill_rect_gdi(hdc, 0, 0, w, s(38), COL_BG)
         self._gp_round_rect(gp, 0, s(37), w, s(38), 0, ARGB_BORDER)
         self._gp_round_rect(gp, s(12), s(15), s(19), s(22), s(3.5), _argb(255, 74, 222, 128))
@@ -860,7 +860,7 @@ class AudioFlyout:
         self._draw_text(hdc, "Abrir Hub ↗", hub_x1, hub_y1, hub_x2, hub_y2, COL_DARK_TEXT, f_small, DT_CENTER | DT_VCENTER | DT_SINGLELINE)
         self._hit_regions.append({"rect": (hub_x1, hub_y1, hub_x2, hub_y2), "type": "open_hub"})
 
-        # Barra de scroll visual a la derecha cuando hay contenido extra
+        # barra de scroll visual a la derecha cuando hay contenido extra
         if has_scroll:
             sb_x1 = w - s(7)
             sb_x2 = w - s(3)
@@ -873,7 +873,7 @@ class AudioFlyout:
             thumb_y = sb_top + int((track_h - thumb_h) * (self._scroll_y / float(max_scroll)))
             self._gp_round_rect(gp, sb_x1, thumb_y, sb_x2, thumb_y + thumb_h, s(2), ARGB_SCROLL_THUMB)
 
-        # Borde exterior sutil anti-aliased
+        # borde exterior sutil anti-aliased
         self._gp_round_rect(gp, 0.5, 0.5, w - 1.5, h - 1.5, s(12), None, _argb(255, 52, 66, 102), 1.2)
 
         gdiplus.GdipDeleteGraphics(gp)

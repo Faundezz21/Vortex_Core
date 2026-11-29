@@ -211,18 +211,18 @@ def _select_best_mode_for_device(user32, device_name: str, monitor_name: str | N
 
     if pref:
         pw, ph, phz = int(pref["width"]), int(pref["height"]), int(pref["hz"])
-        # 1a. Coincidencia exacta de resolución y Hz
+        # 1a. coincidencia exacta de resolucion y hz
         exact = [m for m in modes if m[0] == pw and m[1] == ph and m[2] == phz]
         if exact:
             return max(exact, key=lambda m: m[3])
-        # 1b. Misma resolución con el Hz más cercano o más alto
+        # 1b. misma resolucion con el hz mas cercano o mas alto
         same_res = [m for m in modes if m[0] == pw and m[1] == ph]
         if same_res:
             return min(same_res, key=lambda m: (abs(m[2] - phz), -m[2]))
 
-    # 2. Sin preferencia previa (o resolución no disponible):
-    # Si el monitor soporta alta tasa de refresco (>=100 Hz, ej. 180 Hz en 1920x1080),
-    # priorizar la máxima frecuencia Hz para evitar caer en 3840x2160 @ 60 Hz de reescalado.
+    # 2. sin preferencia previa (o resolucion no disponible):
+    # si el monitor soporta alta tasa de refresco (>=100 hz, ej. 180 hz en 1920x1080),
+    # priorizar la maxima frecuencia hz para evitar caer en 3840x2160 @ 60 hz de reescalado.
     max_hz = max(m[2] for m in modes)
     if max_hz >= 100:
         return max(
@@ -233,7 +233,7 @@ def _select_best_mode_for_device(user32, device_name: str, monitor_name: str | N
                 m[0] * m[1] if m[0] <= 2560 else 0,
             ),
         )
-    # Para monitores estándar de 60/75 Hz, preferir 1920x1080 o la nativa <= 2560x1440 al máximo Hz
+    # para monitores estandar de 60/75 hz, preferir 1920x1080 o la nativa <= 2560x1440 al maximo hz
     return max(
         modes,
         key=lambda m: (
@@ -470,7 +470,7 @@ def list_displays() -> list[dict]:
             "adapter": (dd.DeviceString or "").strip() or info["adapter"],
         })
 
-    # Agregar monitores físicamente conectados pero desconectados del escritorio (ej. panel interno eDP)
+    # agregar monitores fisicamente conectados pero desconectados del escritorio (ej. panel interno edp)
     known_fnames = {d["monitor"] for d in displays if d.get("monitor")}
     for td in target_details:
         if td["active"]:
@@ -557,7 +557,7 @@ def disconnect_display(device_name: str) -> dict:
     if not target:
         return {"status": "error", "message": "La pantalla ya está desconectada."}
 
-    # Guardar resolución y Hz actuales antes de desconectar (salvo que sea un modo 4K@60Hz accidental en un monitor de >=100Hz)
+    # guardar resolucion y hz actuales antes de desconectar (salvo que sea un modo 4k@60hz accidental en un monitor de >=100hz)
     cur_w, cur_h, cur_hz = int(target.get("width") or 0), int(target.get("height") or 0), int(target.get("current_hz") or 0)
     existing_pref = get_monitor_preference(device_name, target.get("monitor"))
     if cur_w >= 800 and cur_h >= 600 and cur_hz >= 24:
@@ -640,7 +640,7 @@ def connect_display(device_name: str) -> dict:
         if not d.get("attached") and d["id"] != device_name and d.get("monitor")
     }
 
-    # Si es un target desconectado pero conocemos su último \\.\DISPLAYx, intentar conectarlo directo primero
+    # si es un target desconectado pero conocemos su ultimo \\.\displayx, intentar conectarlo directo primero
     effective_dev = str(device_name)
     if effective_dev.startswith("target:"):
         pref = get_monitor_preference(effective_dev, target.get("monitor"))
@@ -650,7 +650,7 @@ def connect_display(device_name: str) -> dict:
             effective_dev = saved_gdi
 
     if effective_dev.startswith("target:"):
-        # Activar pantalla desconectada vía SetDisplayConfig y re-apagar pantallas que debían seguir apagadas
+        # activar pantalla desconectada via setdisplayconfig y re-apagar pantallas que debian seguir apagadas
         try:
             ctypes.windll.user32.SetDisplayConfig(0, None, 0, None, 0x00000004 | 0x00000080)  # SDC_TOPOLOGY_EXTEND | SDC_APPLY
             _schedule_mode_restores(other_disconnected)
@@ -1262,7 +1262,7 @@ class AutoHzWatcher:
                 if newly_attached:
                     restore_saved_monitor_modes()
             else:
-                # En el primer arranque, registrar las preferencias actuales si son modos nativos válidos
+                # en el primer arranque, registrar las preferencias actuales si son modos nativos validos
                 for d in displays:
                     if d.get("attached") and not get_monitor_preference(d["id"], d.get("monitor")):
                         w, h, hz = int(d.get("width") or 0), int(d.get("height") or 0), int(d.get("current_hz") or 0)
