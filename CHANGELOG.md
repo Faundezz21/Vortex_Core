@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.6
+
+### Actualizaciones automáticas en segundo plano
+- **Descarga, verificación SHA-256 e instalación automática:** VortexCore comprueba nuevas versiones al iniciar y cada 2 horas; cuando detecta un Release más reciente en GitHub, descarga automáticamente el instalador oficial (`Vortex-core-hub-Setup.exe`), verifica su suma `SHA-256` contra `checksums-sha256.txt` y aplica la actualización silenciosa (`/VERYSILENT`) en segundo plano, reabriendo la aplicación sola (respetando si estaba minimizada en la bandeja o con la ventana abierta).
+- **Control en Ajustes:** interruptor **Automático / Manual** en la tarjeta de Actualizaciones (encendido por defecto) con barra de progreso sincronizada en vivo.
+
 ## 7.13.5
 
 ### Arquitectura modularizada (Backend y Frontend)

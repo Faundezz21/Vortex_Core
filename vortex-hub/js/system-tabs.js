@@ -455,11 +455,42 @@ function updAgo(ts) {
   return `revisado hace ${Math.round(min / 60)} h`;
 }
 
+function startUpdateProgressPoll() {
+  if (updatePoll) return;
+  updatePoll = setInterval(async () => {
+    try {
+      const r = await fetch(`${API_BASE}/api/update`);
+      const s = await r.json();
+      renderUpdateState(s);
+      if (!["downloading", "verifying", "installing"].includes((s.install || {}).phase)) {
+        clearInterval(updatePoll);
+        updatePoll = null;
+      }
+    } catch (e) {
+      // la app se cerro para instalar y se reabrira sola con la version nueva
+      clearInterval(updatePoll);
+      updatePoll = null;
+      const txt = document.getElementById("ub-progress-text");
+      const bar = document.getElementById("ub-bar-fill");
+      if (txt) txt.textContent = "Instalando la versión nueva… VortexCore se abrirá sola en unos segundos.";
+      if (bar) bar.style.width = "100%";
+    }
+  }, 1000);
+}
+
 function renderUpdateState(st) {
   if (!st) return;
   updateState = st;
   const cur = document.getElementById("upd-current");
   if (cur) cur.textContent = st.current || "--";
+  const autoOn = st.auto_update !== false;
+  const autoBtn = document.getElementById("btn-auto-update");
+  const autoLbl = document.getElementById("btn-auto-update-label");
+  if (autoBtn) {
+    autoBtn.classList.toggle("active", autoOn);
+    autoBtn.setAttribute("aria-checked", autoOn ? "true" : "false");
+  }
+  if (autoLbl) autoLbl.textContent = autoOn ? "Automático" : "Manual";
   const msg = {
     pending: "Aún no se revisa",
     current: `Estás al día${st.latest ? ` (última: ${st.latest})` : ""}`,
@@ -471,6 +502,7 @@ function renderUpdateState(st) {
   if (status) status.textContent = [msg, updAgo(st.checked_at)].filter(Boolean).join(" · ");
   const inst = st.install || { phase: "idle" };
   const busy = ["downloading", "verifying", "installing"].includes(inst.phase);
+  if (busy) startUpdateProgressPoll();
   const instBtn = document.getElementById("btn-upd-install");
   if (instBtn) { instBtn.hidden = st.status !== "update"; instBtn.disabled = busy; }
   const banner = document.getElementById("update-banner");
@@ -489,6 +521,22 @@ function renderUpdateState(st) {
     document.getElementById("ub-sub").textContent = `Tienes la ${st.current}. Se descarga desde GitHub, se verifica y se instala sola; tu configuración se mantiene.`;
     document.getElementById("ub-notes").innerHTML = (st.notes || []).slice(0, 4).map(n => `<li>${updEscape(n)}</li>`).join("");
   }
+}
+
+async function toggleAutoUpdate() {
+  const next = !(updateState && updateState.auto_update !== false);
+  try {
+    const res = await fetch(`${API_BASE}/api/update`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "auto_update", enabled: next })
+    });
+    if (res.ok) {
+      const st = await res.json();
+      renderUpdateState(st);
+      logConsole(st.auto_update ? "Actualizaciones automáticas activadas." : "Actualizaciones automáticas en modo manual.");
+    }
+  } catch (e) {}
 }
 
 async function loadUpdateState() {
