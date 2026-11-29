@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.13.4
+
+### Pantalla, reconexión inteligente y gestión rápida desde la bandeja
+- **Persistencia automática de resolución y Hz al reconectar (`1920×1080 @ 180 Hz` o a elección):** al desconectar y volver a conectar un monitor externo, Windows ya no lo deja en `3840×2160 @ 60 Hz` (downscaling 4K de consola); VortexCore recuerda la resolución y tasa de refresco elegidas para cada pantalla y las restaura automáticamente en segundo plano sin despertar monitores desconectados a propósito (como la pantalla integrada del portátil).
+- **Gestión rápida de pantallas en los iconos ocultos (Bandeja):** la tarjeta **Pantallas y Hz** del menú de bandeja permite cambiar la tasa de refresco sincronizada en todos los monitores activos, elegir cuál es el monitor **★ Principal** con un clic, **Conectar / Desconectar** cada pantalla individualmente, identificar pantallas y cambiar el modo de proyección (**Extender**, **Solo 1**, **Solo 2**, **Duplicar**).
+
+### Diseño estilo consola PS5, Color de Acento global y DualSenseX Auto
+- **Rediseño visual PS5 para el Menú de Bandeja y Mezclador `VORTEX AUDIO`:** interfaz unificada con fondo Indigo-Obsidian, tarjetas cápsula redondeadas, barras de volumen y switches sincronizados en vivo con el **Color de acento** elegido en **Ajustes** (`Cian`, `OMEN Rojo`, `Violeta`, `Esmeralda` o `Minimal`).
+- **Gatillos adaptativos DualSenseX en modo `Auto` por defecto:** el mando DualSense detecta automáticamente el juego en primer plano (shooters, carreras, acción/RPG o escritorio) y ajusta la resistencia mecánica de `L2` y `R2` sin intervención manual, además de permitir overrides manuales (`Normal`, `Arma`, `Pedal`, `Ráfaga`, `Arco`) y conexión UDP local en `127.0.0.1:6969`.
+- **Tarjeta Bento de Periféricos responsive:** eliminación del borde interior duplicado, iconos sincronizados con el color de acento activo y cuadrícula adaptativa que pasa automáticamente a 2 columnas (`2×2`) en ventanas medianas.
+
 ## 7.13.3
 
 ### Estudio del mando PS5 (DualSense) y Xbox + Motor DualSenseX integrado
