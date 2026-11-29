@@ -21,7 +21,7 @@ shell32 = ctypes.windll.shell32
 kernel32 = ctypes.windll.kernel32
 gdi32 = ctypes.windll.gdi32
 
-# Definición precisa de tipos Win64 para evitar desbordamientos y fallos en WNDPROC
+# definicion precisa de tipos win64 para evitar desbordamientos y fallos en wndproc
 user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 user32.DefWindowProcW.restype = ctypes.c_longlong
 
@@ -50,7 +50,7 @@ user32.PostMessageW.restype = wintypes.BOOL
 user32.DestroyMenu.argtypes = [wintypes.HMENU]
 user32.DestroyMenu.restype = wintypes.BOOL
 
-# Handles de 64 bits: sin restype explícito ctypes los trunca a int de 32 bits
+# handles de 64 bits: sin restype explicito ctypes los trunca a int de 32 bits
 kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
 kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 user32.LoadIconW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR]
@@ -60,7 +60,7 @@ user32.RegisterClassExW.restype = wintypes.ATOM
 shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.c_void_p]
 shell32.Shell_NotifyIconW.restype = wintypes.BOOL
 
-# Habilitar soporte de Modo Oscuro nativo de Windows 11 (uxtheme)
+# habilitar soporte de modo oscuro nativo de windows 11 (uxtheme)
 try:
     uxtheme = ctypes.windll.uxtheme
     fn_set_app_mode = ctypes.cast(uxtheme[135], ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int))
@@ -99,7 +99,7 @@ MF_SEPARATOR = 0x0800
 MF_CHECKED = 0x0008
 MF_UNCHECKED = 0x0000
 
-# IDs de menú
+# ids de menu
 CMD_OPEN = 1001
 CMD_ECO = 1002
 CMD_BALANCED = 1003
@@ -128,14 +128,14 @@ try:
 except Exception:
     tray_menu = None
 
-# Ubicaciones antiguas de auto-inicio (versiones <= 7.8.6). Se migran a la tarea programada.
+# ubicaciones antiguas de auto-inicio (versiones <= 7.8.6). se migran a la tarea programada.
 STARTUP_FILE = os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\VortexCoreHub.vbs")
 LEGACY_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LEGACY_RUN_VALUE = "VortexCoreHub"
 
-# Auto-inicio real: tarea programada "Al iniciar sesión" con privilegios más altos.
-# (Una app que requiere Administrador lanzada desde Run/Inicio muestra UAC en cada arranque
-#  o Windows directamente la bloquea; la tarea programada evita ambos problemas.)
+# auto-inicio real: tarea programada "al iniciar sesion" con privilegios mas altos.
+# (una app que requiere administrador lanzada desde run/inicio muestra uac en cada arranque
+# o windows directamente la bloquea; la tarea programada evita ambos problemas.)
 TASK_NAME = "VortexCoreHub"
 CREATE_NO_WINDOW = 0x08000000
 
@@ -378,7 +378,7 @@ def _create_temp_hicon(temp_c: float, size: int = 16) -> int:
         val = 0
         text = "--"
 
-    # COLORREF es 0x00BBGGRR
+    # colorref es 0x00bbggrr
     if val >= 82:
         bg_color, border_color = 0x001B1B6B, 0x004444EF
     elif val >= 65:
@@ -427,7 +427,7 @@ def _create_temp_hicon(temp_c: float, size: int = 16) -> int:
     rc = wintypes.RECT(0, 0, size, size)
     user32.DrawTextW(hdc_mem, text, -1, ctypes.byref(rc), 0x00000025)  # DT_CENTER | DT_VCENTER | DT_SINGLELINE
 
-    # Forzar alfa opaco (0xFF) en todos los píxeles del DIB 32bpp
+    # forzar alfa opaco (0xff) en todos los pixeles del dib 32bpp
     if bits.value:
         buf_type = ctypes.c_uint32 * (size * size)
         px = buf_type.from_address(bits.value)
@@ -528,7 +528,7 @@ class SystemTrayApp:
         self.nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
 
     def run(self):
-        # Registrar ventana oculta para recibir mensajes de la bandeja (Win64 LRESULT)
+        # registrar ventana oculta para recibir mensajes de la bandeja (win64 lresult)
         wndproc = ctypes.WINFUNCTYPE(ctypes.c_longlong, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)(self._wnd_proc)
         self._wndproc = wndproc
 
@@ -551,14 +551,14 @@ class SystemTrayApp:
                 ('hIconSm', wintypes.HICON)
             ]
 
-        # Cargar icono personalizado de VortexCore Hub
+        # cargar icono personalizado de vortexcore hub
         icon_path = os.path.abspath(os.path.join(get_app_dir(), "vortex_icon.ico"))
         hicon = 0
         if os.path.isfile(icon_path):
             user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
             user32.LoadImageW.restype = wintypes.HANDLE
-            # Tamaño de icono pequeño del sistema (16/20/24 px según DPI): el .ico trae esas
-            # versiones dibujadas a medida, así la bandeja no reduce el de 32 px y se ve nítido
+            # tamano de icono pequeno del sistema (16/20/24 px segun dpi): el .ico trae esas
+            # versiones dibujadas a medida, asi la bandeja no reduce el de 32 px y se ve nitido
             sm_cx = user32.GetSystemMetrics(49) or 16  # SM_CXSMICON
             sm_cy = user32.GetSystemMetrics(50) or 16  # SM_CYSMICON
             hicon = user32.LoadImageW(0, icon_path, 1, sm_cx, sm_cy, 0x00000010)  # IMAGE_ICON, LR_LOADFROMFILE
@@ -586,7 +586,7 @@ class SystemTrayApp:
             0, 0, 0, 0, 0, 0, hinstance, None
         )
 
-        # Aplicar tema oscuro nativo de Windows 11 al HWND de la bandeja
+        # aplicar tema oscuro nativo de windows 11 al hwnd de la bandeja
         try:
             if uxtheme:
                 fn_allow_dark = ctypes.cast(uxtheme[133], ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, ctypes.c_bool))
@@ -595,7 +595,7 @@ class SystemTrayApp:
         except Exception:
             pass
 
-        # Crear icono en la bandeja del sistema con el logo oficial
+        # crear icono en la bandeja del sistema con el logo oficial
         self._base_hicon = hicon
         self.nid = NOTIFYICONDATAW()
         self.nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
@@ -614,13 +614,13 @@ class SystemTrayApp:
         user32.SetTimer(self.hwnd, 1, 2500, None)
         self._update_tray_visual()
 
-        # Message loop
+        # message loop
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), 0, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(msg))
             user32.DispatchMessageW(ctypes.byref(msg))
 
-        # Cleanup
+        # cleanup
         user32.KillTimer(self.hwnd, 1)
         shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(self.nid))
         if self._dyn_hicon:
@@ -673,7 +673,7 @@ class SystemTrayApp:
             try:
                 target_hz = int(payload)
                 display_manager.set_refresh_rate(target_hz)
-                # Aplicar también a cualquier otro monitor activo que soporte esta misma frecuencia Hz
+                # aplicar tambien a cualquier otro monitor activo que soporte esta misma frecuencia hz
                 for d in display_manager.list_displays():
                     if d.get("attached") and target_hz in (d.get("available_hz") or []):
                         display_manager.set_refresh_rate(target_hz, d.get("id"))
@@ -741,7 +741,7 @@ class SystemTrayApp:
             pass
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
 
-        # Salidas de audio en primer nivel (cambio en 1 clic, estilo EarTrumpet)
+        # salidas de audio en primer nivel (cambio en 1 clic, estilo eartrumpet)
         self._audio_menu_ids = {}
         if audio_devices is not None:
             devs = audio_devices.list_output_devices()[:20]
@@ -753,7 +753,7 @@ class SystemTrayApp:
                     user32.AppendMenuW(menu, chk | MF_STRING, cmd_id, dev["name"])
                 user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
 
-        # Submenú: Modo de energía
+        # submenu: modo de energia
         curr_prof = getattr(self.manager, "current_profile", "DEFAULT").upper()
         prof_menu = user32.CreatePopupMenu()
         user32.AppendMenuW(prof_menu, (MF_CHECKED if curr_prof == "ECO" else MF_UNCHECKED) | MF_STRING, CMD_ECO, "Silencioso (Eco)")
@@ -761,7 +761,7 @@ class SystemTrayApp:
         user32.AppendMenuW(prof_menu, (MF_CHECKED if curr_prof == "PERFORMANCE" else MF_UNCHECKED) | MF_STRING, CMD_TURBO, "Rendimiento")
         user32.AppendMenuW(menu, MF_POPUP, int(prof_menu), "Modo de energía")
 
-        # Submenú: Ventiladores
+        # submenu: ventiladores
         fan_mode = str(getattr(self.manager, "fan_mode", "auto")).lower()
         is_turbo = "max" in fan_mode or "turbo" in fan_mode
         fan_menu = user32.CreatePopupMenu()
@@ -769,7 +769,7 @@ class SystemTrayApp:
         user32.AppendMenuW(fan_menu, (MF_CHECKED if is_turbo else MF_UNCHECKED) | MF_STRING, CMD_FAN_MAX, "Al 100% (Máximo)")
         user32.AppendMenuW(menu, MF_POPUP, int(fan_menu), "Ventiladores")
 
-        # Submenú: Pantalla (Hz)
+        # submenu: pantalla (hz)
         self._hz_menu_ids = {}
         if display_manager is not None:
             disp = display_manager.get_display_modes()
@@ -786,7 +786,7 @@ class SystemTrayApp:
         user32.AppendMenuW(menu, MF_STRING, CMD_PURGE_RAM, "Liberar memoria RAM")
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
 
-        # Submenú: Opciones de bandeja
+        # submenu: opciones de bandeja
         opts_menu = user32.CreatePopupMenu()
         autostart_state = MF_CHECKED if is_autostart_enabled() else MF_UNCHECKED
         user32.AppendMenuW(opts_menu, autostart_state | MF_STRING, CMD_AUTOSTART, "Iniciar con Windows al encender")

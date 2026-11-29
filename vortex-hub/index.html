@@ -95,7 +95,7 @@
     <div class="mesh-orb mesh-orb-2"></div>
     <div class="mesh-orb mesh-orb-3"></div>
   </div>
-  <!-- Iconos de la interfaz (un solo juego de iconos de línea; se usan con <svg class="i"><use href="#i-..."/></svg>) -->
+  <!-- iconos de la interfaz (un solo juego de iconos de linea; se usan con <svg class "i"><use href "#i ..."/></svg>) -->
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -148,7 +148,7 @@
   </svg>
   <div class="app-layout">
     
-    <!-- BARRA LATERAL -->
+    <!-- barra lateral -->
     <aside class="sidebar">
       <div class="sidebar-brand" title="VortexCore Hub v7.13.4">
         <img src="logo.svg?v=7.13.4" class="brand-img" alt="">
@@ -210,10 +210,10 @@
       </div>
     </aside>
 
-    <!-- ÁREA PRINCIPAL -->
+    <!-- area principal -->
     <main class="main-content">
       
-      <!-- CABECERA VORTEXCORE HUB -->
+      <!-- cabecera vortexcore hub -->
       <header class="content-header">
         <div class="header-titles">
           <div class="breadcrumb-tag" id="nav-breadcrumb-tag">Resumen del equipo</div>
@@ -266,10 +266,10 @@
         </div>
       </div>
 
-      <!-- VISTAS / PESTAÑAS -->
+      <!-- vistas / pestanas -->
       <div class="views-wrapper">
         
-        <!-- PESTAÑA 1: INICIO (BENTO GRID 2026) -->
+        <!-- pestana 1: inicio (bento grid 2026) -->
         <section class="tab-view active" id="tab-overview">
           <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
             <defs>
@@ -290,7 +290,7 @@
           </svg>
 
           <div class="bento-grid">
-            <!-- TARJETA HERO GRANDE (2 FILAS: Laptop grande + Temp CPU gigante + Modos) -->
+            <!-- tarjeta hero grande (2 filas: laptop grande + temp cpu gigante + modos) -->
             <div class="bento-card bento-hero ac-laptop-showcase">
               <div class="bento-hero-top">
                 <div class="ac-machine-meta">
@@ -372,7 +372,7 @@
               </div>
             </div>
 
-            <!-- TARJETA GPU (Col 6-9, Fila 1) -->
+            <!-- tarjeta gpu (col 6 9, fila 1) -->
             <div class="bento-card bento-metric bento-gpu ac-telemetry-block">
               <div class="bento-metric-top">
                 <div class="bento-metric-title">
@@ -412,7 +412,7 @@
               </div>
             </div>
 
-            <!-- TARJETA CPU (Col 6-9, Fila 2) -->
+            <!-- tarjeta cpu (col 6 9, fila 2) -->
             <div class="bento-card bento-metric bento-cpu ac-telemetry-block">
               <div class="bento-metric-top">
                 <div class="bento-metric-title">
@@ -448,7 +448,7 @@
               </div>
             </div>
 
-            <!-- TARJETA MEMORIA Y DISCO (Col 1-5, Fila 3) -->
+            <!-- tarjeta memoria y disco (col 1 5, fila 3) -->
             <div class="bento-card bento-metric bento-ram ac-telemetry-block">
               <div class="bento-metric-top">
                 <div class="bento-metric-title">
@@ -478,7 +478,7 @@
               </div>
             </div>
 
-            <!-- TARJETA VENTILADORES (Col 6-9, Fila 3) -->
+            <!-- tarjeta ventiladores (col 6 9, fila 3) -->
             <div class="bento-card bento-metric bento-fan ac-telemetry-block">
               <div class="bento-metric-top">
                 <div class="bento-metric-title">
@@ -511,7 +511,7 @@
               </div>
             </div>
 
-            <!-- COLUMNA LATERAL PERIFÉRICOS (Col 10-12, Filas 1-3 con scroll propio) -->
+            <!-- columna lateral perifericos (col 10 12, filas 1 3 con scroll propio) -->
             <div class="bento-card bento-devices ac-devices-section">
               <div class="ac-section-header">
                 <div class="ac-sh-left">
@@ -533,15 +533,15 @@
             </div>
           </div>
 
-          <!-- Canvas oculto en Inicio para mantener historial en tiempo real activo -->
+          <!-- canvas oculto en inicio para mantener historial en tiempo real activo -->
           <div style="display:none;">
             <canvas id="live-chart" width="560" height="155"></canvas>
           </div>
 
-          <!-- MONITOR DETALLADO: NÚCLEOS DE CPU + USO DE RED EN TIEMPO REAL -->
+          <!-- monitor detallado: nucleos de cpu + uso de red en tiempo real -->
           <div class="vc-deep-monitor-grid" id="overview-deep-monitor">
 
-            <!-- CARD 1: NÚCLEOS DEL PROCESADOR -->
+            <!-- card 1: nucleos del procesador -->
             <div class="glass-card vc-deep-card">
               <div class="vc-deep-head">
                 <div class="vc-deep-title">
@@ -620,11 +620,11 @@
 
         </section>
 
-        <!-- PESTAÑA 2: HARDWARE INTELLIGENCE (DIAGNÓSTICO EN VIVO) -->
+        <!-- pestana 2: hardware intelligence (diagnostico en vivo) -->
         <section class="tab-view" id="tab-intelligence">
           <div class="settings-stack diag-page">
 
-            <!-- ESTADO GENERAL + ACCIONES -->
+            <!-- estado general + acciones -->
             <div class="glass-card diag-hero">
               <div class="diag-ring" id="diag-ring" style="--p: 0">
                 <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -653,7 +653,7 @@
               </div>
             </div>
 
-            <!-- SENSORES EN VIVO -->
+            <!-- sensores en vivo -->
             <div class="intel-grid">
               <div class="glass-card intel-card">
                 <div class="ic-head">
@@ -696,7 +696,7 @@
               </div>
             </div>
 
-            <!-- SALUD REAL DE LA BATERÍA (WEAR LEVEL & CICLOS) -->
+            <!-- salud real de la bateria (wear level & ciclos) -->
             <div class="glass-card battery-health-card" id="diag-battery-card">
               <div class="panel-header">
                 <div class="bh-title-wrap">
@@ -734,7 +734,7 @@
               </div>
             </div>
 
-            <!-- SALUD DE SSD NVMe (SMART, TEMPERATURA Y VIDA ÚTIL) -->
+            <!-- salud de ssd nvme (smart, temperatura y vida util) -->
             <div class="glass-card battery-health-card" id="diag-storage-card">
               <div class="panel-header">
                 <div class="bh-title-wrap">
@@ -775,7 +775,7 @@
               </div>
             </div>
 
-            <!-- LIBERAR MEMORIA RAM -->
+            <!-- liberar memoria ram -->
             <div class="glass-card booster-item ram-opt-card">
               <div class="bi-info">
                 <div class="cc-badge">Memoria</div>
@@ -797,7 +797,7 @@
               </div>
             </div>
 
-            <!-- PROCESOS CON MAYOR CONSUMO DE MEMORIA (REAL) -->
+            <!-- procesos con mayor consumo de memoria (real) -->
             <div class="glass-card top-procs-panel">
               <div class="panel-header">
                 <div>
@@ -814,11 +814,11 @@
           </div>
         </section>
 
-        <!-- PESTAÑA 3: LABORATORIO DE TUNING MANUAL VORTEXCORE (CPU / GPU / SYS + CURVA DE VENTILADORES) -->
+        <!-- pestana 3: laboratorio de tuning manual vortexcore (cpu / gpu / sys + curva de ventiladores) -->
         <section class="tab-view" id="tab-cooling">
           <div class="ac-manual-editor-wrap">
 
-            <!-- BARRA SUPERIOR DE LABORATORIO MANUAL -->
+            <!-- barra superior de laboratorio manual -->
             <div class="ac-me-topbar">
               <button class="ac-me-back-btn" onclick="switchTab('tab-overview')">
                 <span class="ac-back-chevron">‹</span>
@@ -834,7 +834,7 @@
               </div>
             </div>
 
-            <!-- BANNER INFORMATIVO CIAN VORTEXCORE (ESTADO ENCHUFADO / BATERÍA) -->
+            <!-- banner informativo cian vortexcore (estado enchufado / bateria) -->
             <div class="ac-me-info-banner">
               <div class="ac-me-banner-text">
                 <p>Elige un perfil rápido o ajusta cada valor con los controles y pulsa <strong>Aplicar</strong>. Nada cambia en el equipo hasta que lo hagas.</p>
@@ -845,7 +845,7 @@
               </div>
             </div>
 
-            <!-- TARJETAS DE ACCESO RÁPIDO A PRESETS (1-CLICK TUNING INTUITIVO) -->
+            <!-- tarjetas de acceso rapido a presets (1 click tuning intuitivo) -->
             <div class="ac-me-quick-presets">
               <div class="preset-card active" id="pcard-mode1" onclick="selectPresetCard('mode1')">
                 <div class="pc-head">
@@ -879,23 +879,23 @@
               </div>
             </div>
 
-            <!-- SELECTOR DE SUB-PESTAÑAS: [ CPU ] | [ GPU ] | [ SYS ] -->
+            <!-- selector de sub pestanas: [ cpu ] | [ gpu ] | [ sys ] -->
             <div class="ac-me-subtabs">
               <button class="ac-me-subtab active" data-subtab="cpu" onclick="switchManualSubtab('cpu')">CPU</button>
               <button class="ac-me-subtab" data-subtab="gpu" onclick="switchManualSubtab('gpu')">GPU</button>
               <button class="ac-me-subtab" data-subtab="sys" onclick="switchManualSubtab('sys')">SYS</button>
             </div>
 
-            <!-- CUERPO PRINCIPAL DIVIDIDO: SLIDERS (IZQUIERDA) + CURVA FAN INTERACTIVA (DERECHA) -->
+            <!-- cuerpo principal dividido: sliders (izquierda) + curva fan interactiva (derecha) -->
             <div class="ac-me-main-split">
               
-              <!-- COLUMNA IZQUIERDA: SLIDERS SEGÚN SUB-PESTAÑA ACTIVA -->
+              <!-- columna izquierda: sliders segun sub pestana activa -->
               <div class="ac-me-left-pane">
                 
-                <!-- SUB-VISTA 1: CPU (SPL, SPPT, FPPT) -->
+                <!-- sub vista 1: cpu (spl, sppt, fppt) -->
                 <div class="ac-me-subview active" id="manual-subview-cpu">
                   
-                  <!-- SPL -->
+                  <!-- spl -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">SPL (Potencia Continua Sostenida) <i class="ac-info-i" title="Sustained Power Limit (PL1): Límite de potencia a largo plazo para gaming continuo">i</i></span>
@@ -907,7 +907,7 @@
                     <span class="ac-slider-desc">Controla la temperatura prolongada en juegos pesados (Recomendado: 35W – 45W).</span>
                   </div>
 
-                  <!-- SPPT -->
+                  <!-- sppt -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">SPPT (Ráfaga Intermedia) <i class="ac-info-i" title="Slow Package Power Tracking (PL2): Potencia para transiciones y cargas medias">i</i></span>
@@ -919,7 +919,7 @@
                     <span class="ac-slider-desc">Potencia disponible durante transiciones o pantallas de carga rápida (Recomendado: 45W – 60W).</span>
                   </div>
 
-                  <!-- FPPT -->
+                  <!-- fppt -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">FPPT (Pico Máximo Instantáneo) <i class="ac-info-i" title="Fast Package Power Tracking (PL3): Potencia de reloj pico para respuesta inmediata">i</i></span>
@@ -933,10 +933,10 @@
 
                 </div>
 
-                <!-- SUB-VISTA 2: GPU (Base Clock Offset, Memory Clock Offset, Dynamic Boost, Thermal Target, TGP) -->
+                <!-- sub vista 2: gpu (base clock offset, memory clock offset, dynamic boost, thermal target, tgp) -->
                 <div class="ac-me-subview" id="manual-subview-gpu">
                   
-                  <!-- Base Clock Offset -->
+                  <!-- base clock offset -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">Base Clock Offset (Overclock Núcleo) <i class="ac-info-i" title="Aumento de frecuencia directa para los núcleos de la gráfica en MHz">i</i></span>
@@ -948,7 +948,7 @@
                     <span class="ac-slider-desc">Eleva los FPS en juegos 3D. Rango seguro: +50 a +120 MHz.</span>
                   </div>
 
-                  <!-- Memory Clock Offset -->
+                  <!-- memory clock offset -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">Memory Clock Offset (Velocidad VRAM) <i class="ac-info-i" title="Desplazamiento de velocidad para la memoria de video GDDR6 en MHz">i</i></span>
@@ -960,7 +960,7 @@
                     <span class="ac-slider-desc">Aumenta el ancho de banda para texturas de alta resolución en ultra.</span>
                   </div>
 
-                  <!-- Dynamic Boost -->
+                  <!-- dynamic boost -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">Dynamic Boost (Potencia Inteligente) <i class="ac-info-i" title="Vataje adicional derivado a la GPU cuando el procesador está relajado">i</i></span>
@@ -972,7 +972,7 @@
                     <span class="ac-slider-desc">Asigna hasta 25W extras a la tarjeta gráfica durante escenas complejas de juego.</span>
                   </div>
 
-                  <!-- Thermal Target -->
+                  <!-- thermal target -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">Thermal Target (Límite Térmico GPU) <i class="ac-info-i" title="Temperatura límite del núcleo gráfico antes de regular su frecuencia">i</i></span>
@@ -984,7 +984,7 @@
                     <span class="ac-slider-desc">Temperatura máxima de la GPU (Recomendado estándar: 87°C).</span>
                   </div>
 
-                  <!-- TGP con marcas escalonadas (55, 70, 80, 105, 115) -->
+                  <!-- tgp con marcas escalonadas (55, 70, 80, 105, 115) -->
                   <div class="ac-me-slider-block">
                     <div class="ac-me-slider-head">
                       <span class="ac-me-label">TGP (Total Graphics Power) <i class="ac-info-i" title="Vataje eléctrico máximo total que la GPU puede consumir en Watts">i</i></span>
@@ -1004,7 +1004,7 @@
 
                 </div>
 
-                <!-- SUB-VISTA 3: SYS (Control directo WMI, Cooldown y Seguridad Térmica) -->
+                <!-- sub vista 3: sys (control directo wmi, cooldown y seguridad termica) -->
                 <div class="ac-me-subview" id="manual-subview-sys">
                   <div class="ac-me-sys-card">
                     <span class="hero-label" id="cooling-hero-label">Control de ventiladores</span>
@@ -1038,7 +1038,7 @@
 
               </div>
 
-              <!-- COLUMNA DERECHA: GRÁFICO INTERACTIVO DE CURVA DE VENTILADOR (8 PUNTOS ARRASTRABLES) -->
+              <!-- columna derecha: grafico interactivo de curva de ventilador (8 puntos arrastrables) -->
               <div class="ac-me-right-pane">
                 <div class="ac-me-fan-header">
                   <div class="ac-me-fh-titles">
@@ -1059,11 +1059,11 @@
 
                 <div class="ac-me-chart-box">
                   <svg class="ac-me-curve-svg" viewBox="0 0 540 280" id="manual-curve-svg">
-                    <!-- Cuadrícula de fondo (10 filas: 10% a 100%, 9 columnas: 30°C a 110°C) -->
+                    <!-- cuadricula de fondo (10 filas: 10% a 100%, 9 columnas: 30°c a 110°c) -->
                     <g id="manual-curve-grid"></g>
-                    <!-- Polilínea de la curva en Cian Eléctrico VortexCore -->
+                    <!-- polilinea de la curva en cian electrico vortexcore -->
                     <polyline id="manual-curve-line" fill="none" stroke="#00f0ff" stroke-width="2.4" points=""/>
-                    <!-- Nodos interactivos arrastrables -->
+                    <!-- nodos interactivos arrastrables -->
                     <g id="manual-curve-nodes"></g>
                   </svg>
                 </div>
@@ -1071,7 +1071,7 @@
 
             </div>
 
-            <!-- BARRA INFERIOR DE ACCIONES: RESTABLECER | GUARDAR | APLICAR -->
+            <!-- barra inferior de acciones: restablecer | guardar | aplicar -->
             <div class="ac-me-bottom-bar">
               <button class="ac-me-footer-btn reset" onclick="resetManualModeDefaults()">Restablecer valores predeterminados</button>
               <div class="ac-me-footer-right">
@@ -1311,7 +1311,7 @@
               </div>
             </div>
 
-            <!-- AUTO-INICIO CON WINDOWS & BANDEJA DEL SISTEMA -->
+            <!-- auto inicio con windows & bandeja del sistema -->
             <div class="glass-card setting-row">
               <div class="setting-head">
                 <span class="ic-icon setting-icon"><svg class="i" aria-hidden="true"><use href="#i-rocket"/></svg></span>
@@ -1328,7 +1328,7 @@
               </div>
             </div>
 
-            <!-- TEMPERATURA EN LA BANDEJA -->
+            <!-- temperatura en la bandeja -->
             <div class="glass-card setting-row">
               <div class="setting-head">
                 <span class="ic-icon setting-icon"><svg class="i" aria-hidden="true"><use href="#i-thermometer"/></svg></span>
@@ -1345,7 +1345,7 @@
               </div>
             </div>
 
-            <!-- COLOR DE ACENTO -->
+            <!-- color de acento -->
             <div class="glass-card setting-row">
               <div class="setting-head">
                 <span class="ic-icon setting-icon"><svg class="i" aria-hidden="true"><use href="#i-sparkles"/></svg></span>
@@ -1378,11 +1378,11 @@
           </div>
         </section>
 
-        <!-- PESTAÑA 6: AUDIO SUITE & EQUALIZER 10 BANDAS -->
+        <!-- pestana 6: audio suite & equalizer 10 bandas -->
         <section class="tab-view" id="tab-audio">
           <div class="settings-stack">
 
-            <!-- 1. SALIDA ACTIVA Y MEZCLADOR POR APLICACIÓN -->
+            <!-- 1. salida activa y mezclador por aplicacion -->
             <div class="glass-card eartrumpet-panel">
               <div class="audio-compact-header">
                 <div class="ach-device">
@@ -1397,7 +1397,7 @@
 
               <div class="audio-output-selector" id="audio-output-selector"></div>
 
-              <!-- CONTROL DE VOLUMEN MASTER -->
+              <!-- control de volumen master -->
               <div class="et-master-row">
                 <div class="et-master-info">
                   <span class="et-master-icon" id="master-vol-icon"><svg class="i" aria-hidden="true"><use href="#i-volume"/></svg></span>
@@ -1413,7 +1413,7 @@
                 <button class="et-mute-btn" id="master-mute-btn" onclick="toggleMasterMute()" title="Silenciar / activar sonido"><svg class="i" aria-hidden="true"><use href="#i-volume"/></svg></button>
               </div>
 
-              <!-- CONTROL DE MICRÓFONO -->
+              <!-- control de microfono -->
               <div class="et-master-row et-mic-row" id="et-mic-row" hidden>
                 <div class="et-master-info">
                   <span class="et-master-icon" id="mic-vol-icon"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></span>
@@ -1429,16 +1429,16 @@
                 <button class="et-mute-btn" id="mic-mute-btn" onclick="toggleMicMute()" title="Silenciar / activar micrófono"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
               </div>
 
-              <!-- GRID DE APPS ACTIVAS -->
+              <!-- grid de apps activas -->
               <div class="et-apps-grid" id="et-apps-grid">
                 <div class="dev-item-loading">Consultando aplicaciones con audio activo...</div>
               </div>
 
-              <!-- OTROS DISPOSITIVOS DE SALIDA -->
+              <!-- otros dispositivos de salida -->
               <div class="et-other-devices" id="et-other-devices"></div>
             </div>
 
-            <!-- 2. ECUALIZADOR DE 10 BANDAS + PERFILES + EQUALIZER APO -->
+            <!-- 2. ecualizador de 10 bandas + perfiles + equalizer apo -->
             <div class="glass-card eq-console-panel" id="eq-main-panel">
               <div class="panel-header">
                 <div>
@@ -1451,7 +1451,7 @@
                 </div>
               </div>
 
-              <!-- PERFILES RÁPIDOS COMPACTOS -->
+              <!-- perfiles rapidos compactos -->
               <div class="eq-presets-compact">
                 <button class="audio-preset-card compact active" data-preset="fps" onclick="applyAudioPreset('fps')" title="Realce de 2kHz a 8kHz para escuchar pasos y recargas">
                   <span class="apc-icon"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg></span>
@@ -1475,12 +1475,12 @@
                 </button>
               </div>
 
-              <!-- AVISO DE MODO BYPASS / NORMAL -->
+              <!-- aviso de modo bypass / normal -->
               <div class="eq-bypass-banner" id="eq-bypass-notice" style="display: none;">
                 <span>ℹ️ <strong>Modo Bypass Activo:</strong> El ecualizador está apagado. El audio funciona sin alteraciones.</span>
               </div>
 
-              <!-- SLIDERS VERTICALES DE FRECUENCIA -->
+              <!-- sliders verticales de frecuencia -->
               <div class="eq-bands-wrapper">
                 <div class="eq-band-col">
                   <span class="eq-db-val" id="db-val-0">+2 dB</span>
@@ -1573,7 +1573,7 @@
                 </div>
               </div>
 
-              <!-- CONTROLES ADICIONALES DE MEJORA ACÚSTICA -->
+              <!-- controles adicionales de mejora acustica -->
               <div class="audio-enhancements-row">
                 <div class="aer-item">
                   <span><svg class="i" aria-hidden="true"><use href="#i-waves"/></svg> Refuerzo de graves</span>
@@ -1589,7 +1589,7 @@
                 </div>
               </div>
 
-              <!-- BARRA COMPACTA DE EQUALIZER APO (solo visible si falta instalar o elegir dispositivo) -->
+              <!-- barra compacta de equalizer apo (solo visible si falta instalar o elegir dispositivo) -->
               <div class="eq-apo-bar" id="eq-apo-bar" hidden>
                 <div class="eq-apo-info">
                   <div class="asrc-head">
@@ -1610,7 +1610,7 @@
           </div>
         </section>
 
-        <!-- PESTAÑA 7: APLICACIONES DE INICIO DE WINDOWS -->
+        <!-- pestana 7: aplicaciones de inicio de windows -->
         <section class="tab-view" id="tab-startup">
           <div class="settings-stack">
             <div class="glass-card startup-card">
@@ -1631,11 +1631,11 @@
           </div>
         </section>
 
-        <!-- PESTAÑA 8: LIMPIEZA DE WINDOWS (ESPACIO REAL + DEBLOAT) -->
+        <!-- pestana 8: limpieza de windows (espacio real + debloat) -->
         <section class="tab-view" id="tab-debloat">
           <div class="settings-stack">
 
-            <!-- LIMPIADOR DE ESPACIO REAL (TEMPORALES + CACHÉ DE SHADERS) -->
+            <!-- limpiador de espacio real (temporales + cache de shaders) -->
             <div class="glass-card cleanup-card">
               <div class="panel-header">
                 <div>
@@ -1676,7 +1676,7 @@
 
       </div>
 
-      <!-- CONSOLA INFERIOR DISCRETA -->
+      <!-- consola inferior discreta -->
       <footer class="app-console-bar">
         <span class="console-label">Registro</span>
         <span class="console-text" id="console-text">VortexCore Hub listo.</span>
@@ -1685,7 +1685,7 @@
     </main>
   </div>
 
-  <!-- VENTANA COMPLETA DE MANDO (GAMEPAD STUDIO — PS5 / XBOX UI) -->
+  <!-- ventana completa de mando (gamepad studio ps5 / xbox ui) -->
   <div class="gs-modal-backdrop" id="gamepad-studio-modal" hidden onclick="if(event.target===this) closeGamepadStudio()">
     <div class="p" id="gs-ps5-shell">
       <input class="tb" type="radio" name="gs_dev" id="dev1" checked onchange="if(this.checked) setDualSenseConfig({mode:'ds4'})">
@@ -1736,7 +1736,7 @@
           </div>
         </div>
 
-        <!-- TAB 1: BATERÍA Y ENERGÍA -->
+        <!-- tab 1: bateria y energia -->
         <section class="pn pn1">
           <h2>Batería y energía</h2>
           <p>Controla el consumo y el apagado automático.</p>
@@ -1791,7 +1791,7 @@
           </label>
         </section>
 
-        <!-- TAB 2: STICKS -->
+        <!-- tab 2: sticks -->
         <section class="pn pn2">
           <h2>Sticks</h2>
           <p>Ajusta la precisión y el comportamiento de los sticks.</p>
@@ -1846,13 +1846,13 @@
           </label>
         </section>
 
-        <!-- TAB 3: GATILLOS Y EXTRAS -->
+        <!-- tab 3: gatillos y extras -->
         <section class="pn pn3">
           <h2>Gatillos y extras</h2>
           <p><span class="ps">Gatillos adaptativos DualSenseX, resistencia mecánica y funciones extra.</span><span class="xb">Funciones adicionales del mando.</span></p>
 
           <span class="ps">
-            <!-- DualSenseX: Gatillo Adaptativo Izquierdo (L2) -->
+            <!-- dualsensex: gatillo adaptativo izquierdo (l2) -->
             <div class="blk">
               <div class="hd">
                 <span class="ic" aria-hidden="true">
@@ -1879,7 +1879,7 @@
               </div>
             </div>
 
-            <!-- DualSenseX: Gatillo Adaptativo Derecho (R2) -->
+            <!-- dualsensex: gatillo adaptativo derecho (r2) -->
             <div class="blk">
               <div class="hd">
                 <span class="ic" aria-hidden="true">
@@ -1906,7 +1906,7 @@
               </div>
             </div>
 
-            <!-- Fuerza de resistencia de gatillos -->
+            <!-- fuerza de resistencia de gatillos -->
             <div class="blk">
               <div class="hd" style="margin-bottom:6px">
                 <span class="ic" aria-hidden="true">
@@ -1921,7 +1921,7 @@
               <input class="rg" type="range" min="10" max="100" value="85" id="gs-trig-force-slider" aria-label="Fuerza de resistencia" style="--v:83.3%" oninput="_updateGsRange(this,'gs-trig-force-val','%')" onchange="setDualSenseConfig({trigger_force:Number(this.value)})">
             </div>
 
-            <!-- Servidor UDP DualSenseX (Puerto 6969) -->
+            <!-- servidor udp dualsensex (puerto 6969) -->
             <label class="row">
               <span class="ic" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18"/></svg>
@@ -2006,7 +2006,7 @@
           </span>
         </section>
 
-        <!-- TAB 4: ILUMINACIÓN / BOTÓN XBOX -->
+        <!-- tab 4: iluminacion / boton xbox -->
         <section class="pn pn4">
           <h2>
             <span class="ps">Iluminación</span>
@@ -2158,18 +2158,18 @@
                     <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
                   </filter>
                 </defs>
-                <!-- Gatillos y botones superiores L1/L2 y R1/R2 -->
+                <!-- gatillos y botones superiores l1/l2 y r1/r2 -->
                 <ellipse cx="70" cy="11" rx="22" ry="6" class="gs-ov-zone" data-gpbtn="l1"/>
                 <ellipse cx="70" cy="7" rx="24" ry="5" class="gs-ov-zone" data-gpbtn="l2_btn"/>
                 <ellipse cx="300" cy="11" rx="22" ry="6" class="gs-ov-zone" data-gpbtn="r1"/>
                 <ellipse cx="300" cy="7" rx="24" ry="5" class="gs-ov-zone" data-gpbtn="r2_btn"/>
 
-                <!-- Touchpad interactivo + Barras LED dinámicas en la ranura real -->
+                <!-- touchpad interactivo + barras led dinamicas en la ranura real -->
                 <path d="M112,15 L258,15 L248,72 Q245,79 236,79 L134,79 Q125,79 122,72 Z" class="gs-ov-zone" data-gpbtn="touchpad"/>
                 <path d="M110,15.5 L119.8,68.5" fill="none" stroke="#a855f7" stroke-opacity="0.28" stroke-width="3.2" stroke-linecap="round" filter="url(#gs-led-glow)" class="gs-led-groove" id="gs-led-bar-l"/>
                 <path d="M260,15.5 L250.2,68.5" fill="none" stroke="#a855f7" stroke-opacity="0.28" stroke-width="3.2" stroke-linecap="round" filter="url(#gs-led-glow)" class="gs-led-groove" id="gs-led-bar-r"/>
 
-                <!-- 5 LEDs blancos de jugador en el bisel inferior del touchpad (sobre el altavoz) -->
+                <!-- 5 leds blancos de jugador en el bisel inferior del touchpad (sobre el altavoz) -->
                 <g id="gs-player-leds">
                   <rect id="gs-pled-0" x="169" y="82.8" width="4.4" height="1.6" rx="0.8" fill="#ffffff" filter="url(#gs-led-glow)"/>
                   <rect id="gs-pled-1" x="175.9" y="82.8" width="4.4" height="1.6" rx="0.8" fill="#ffffff" filter="url(#gs-led-glow)"/>
@@ -2178,25 +2178,25 @@
                   <rect id="gs-pled-4" x="196.6" y="82.8" width="4.4" height="1.6" rx="0.8" fill="#ffffff" filter="url(#gs-led-glow)"/>
                 </g>
 
-                <!-- Create / Options / PS / Mute LED -->
+                <!-- create / options / ps / mute led -->
                 <rect x="94" y="22" width="10" height="18" rx="5" class="gs-ov-zone" data-gpbtn="share"/>
                 <rect x="266" y="22" width="10" height="18" rx="5" class="gs-ov-zone" data-gpbtn="options"/>
                 <circle cx="185" cy="116" r="12" class="gs-ov-zone" data-gpbtn="ps"/>
                 <rect id="gs-svg-mic-led" x="179" y="135" width="12" height="3.2" rx="1.6" fill="transparent"/>
 
-                <!-- D-Pad PS5 -->
+                <!-- d pad ps5 -->
                 <rect x="59" y="38" width="18" height="20" rx="5" class="gs-ov-zone" data-gpbtn="dpad_up"/>
                 <rect x="59" y="74" width="18" height="20" rx="5" class="gs-ov-zone" data-gpbtn="dpad_down"/>
                 <rect x="40" y="57" width="20" height="18" rx="5" class="gs-ov-zone" data-gpbtn="dpad_left"/>
                 <rect x="76" y="57" width="20" height="18" rx="5" class="gs-ov-zone" data-gpbtn="dpad_right"/>
 
-                <!-- Botones △ ○ ✕ □ -->
+                <!-- botones △ ○ ✕ □ -->
                 <circle cx="300" cy="41" r="13.5" class="gs-ov-zone" data-gpbtn="triangle"/>
                 <circle cx="275" cy="67" r="13.5" class="gs-ov-zone" data-gpbtn="square"/>
                 <circle cx="325" cy="67" r="13.5" class="gs-ov-zone" data-gpbtn="circle"/>
                 <circle cx="300" cy="93" r="13.5" class="gs-ov-zone" data-gpbtn="cross"/>
 
-                <!-- Sticks analógicos en vivo (limpios en reposo, visibles al mover o presionar L3/R3) -->
+                <!-- sticks analogicos en vivo (limpios en reposo, visibles al mover o presionar l3/r3) -->
                 <g transform="translate(129,118)">
                   <g id="gs-stick-l">
                     <circle cx="0" cy="0" r="21" class="gs-ov-stick" data-gpbtn="l3"/>
@@ -2271,7 +2271,7 @@
     </div>
   </div>
 
-  <!-- NOTIFICACIONES FLOTANTES -->
+  <!-- notificaciones flotantes -->
   <div class="vortex-toast-container" id="vortex-toast-container"></div>
 
   <script src="app.js?v=7.13.4"></script>

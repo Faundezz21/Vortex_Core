@@ -95,23 +95,23 @@ def encode_adaptive_trigger(mode: str, force_pct: int = 85, freq_hz: int = 25) -
     m = str(mode or "off").strip().lower()
     f_scaled = max(25, min(255, int(round(255.0 * max(10, min(100, int(force_pct))) / 100.0))))
     if m == "continuous":
-        # 0x01: Resistencia continua tipo pedal desde el inicio del recorrido
+        # 0x01: resistencia continua tipo pedal desde el inicio del recorrido
         return bytes([0x01, 0x00, f_scaled, 0, 0, 0, 0, 0, 0, 0, 0])
     if m == "weapon":
-        # 0x02: Resistencia por sección (gatillo de arma con punto de quiebre claro)
+        # 0x02: resistencia por seccion (gatillo de arma con punto de quiebre claro)
         return bytes([0x02, 0x15, 0x68, f_scaled, 0, 0, 0, 0, 0, 0, 0])
     if m == "machine":
-        # 0x06: Vibración automática de alta frecuencia (ráfaga / metralleta)
+        # 0x06: vibracion automatica de alta frecuencia (rafaga / metralleta)
         freq = max(8, min(60, int(freq_hz)))
         amp = max(16, min(63, int(round(63.0 * max(10, min(100, int(force_pct))) / 100.0))))
         return bytes([0x06, freq, amp, 0x10, 0, 0, 0, 0, 0, 0, 0])
     if m == "bow":
-        # 0x02 con recorrido extendido: tensión progresiva tipo cuerda de arco / apuntado ADS
+        # 0x02 con recorrido extendido: tension progresiva tipo cuerda de arco / apuntado ads
         return bytes([0x02, 0x10, 0xC0, f_scaled, 0, 0, 0, 0, 0, 0, 0])
     if m == "hard":
-        # 0x01 desde el inicio a máxima fuerza: bloqueo duro competitivo
+        # 0x01 desde el inicio a maxima fuerza: bloqueo duro competitivo
         return bytes([0x01, 0x04, 255, 0, 0, 0, 0, 0, 0, 0, 0])
-    # 0x05: Sin resistencia / gatillo libre (Normal)
+    # 0x05: sin resistencia / gatillo libre (normal)
     return bytes([0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 
@@ -154,7 +154,7 @@ def parse_dsx_udp_packet(payload: bytes) -> dict:
             if not isinstance(params, list) or len(params) < 2:
                 continue
             if itype == 1 and len(params) >= 3:
-                # TriggerUpdate: [controllerIndex, triggerSide (1=Left/L2, 2=Right/R2), triggerMode, ...]
+                # triggerupdate: [controllerindex, triggerside (1=left/l2, 2=right/r2), triggermode, ...]
                 side = int(params[1])
                 tmode_id = int(params[2])
                 mapped_mode, mapped_force = _DSX_TRIGGER_MODE_MAP.get(tmode_id, ("off", 85))
@@ -166,21 +166,21 @@ def parse_dsx_udp_packet(payload: bytes) -> dict:
                     patch["trigger_r2_mode"] = mapped_mode
                 patch["trigger_force"] = mapped_force
             elif itype == 2 and len(params) >= 4:
-                # RGBUpdate: [controllerIndex, r, g, b]
+                # rgbupdate: [controllerindex, r, g, b]
                 r = max(0, min(255, int(params[1])))
                 g = max(0, min(255, int(params[2])))
                 b = max(0, min(255, int(params[3])))
                 patch["led_color"] = f"#{r:02x}{g:02x}{b:02x}"
             elif itype == 3 and len(params) >= 6:
-                # PlayerLED: [controllerIndex, led1..led5 booleans]
+                # playerled: [controllerindex, led1..led5 booleans]
                 cnt = sum(1 for x in params[1:6] if bool(x))
                 patch["player_leds"] = {0: "off", 1: "center", 2: "two", 3: "three", 4: "four"}.get(cnt, "all")
             elif itype == 4 and len(params) >= 3:
-                # TriggerThreshold
+                # triggerthreshold
                 thr = int(params[2])
                 patch["hair_triggers"] = (0 < thr < 140)
             elif itype == 5 and len(params) >= 2:
-                # MicLED
+                # micled
                 patch["mic_mute"] = bool(int(params[1]))
     except Exception:
         pass
@@ -540,7 +540,7 @@ def _populate_common_report(buf: bytearray, base: int, r: int, g: int, b: int,
         buf[base + 2] = max(0, min(255, int(motor_right)))
         buf[base + 3] = max(0, min(255, int(motor_left)))
     if not light_out:
-        # Motores de gatillos adaptativos R2 (0x04, offset 10..20) y L2 (0x08, offset 21..31)
+        # motores de gatillos adaptativos r2 (0x04, offset 10..20) y l2 (0x08, offset 21..31)
         flag0 |= 0x04 | 0x08
         r2_eff = encode_adaptive_trigger(trigger_r2_mode, force_pct=trigger_force)
         l2_eff = encode_adaptive_trigger(trigger_l2_mode, force_pct=trigger_force)
@@ -549,12 +549,12 @@ def _populate_common_report(buf: bytearray, base: int, r: int, g: int, b: int,
     buf[base + 0] = flag0
 
     if light_out:
-        # Paquete inicial que apaga el modo azul por defecto del firmware para habilitar control RGB
+        # paquete inicial que apaga el modo azul por defecto del firmware para habilitar control rgb
         buf[base + 1] = 0x00
         buf[base + 38] = 0x02  # DS_OUTPUT_VALID_FLAG2_LIGHTBAR_SETUP_CONTROL_ENABLE
         buf[base + 41] = 0x02  # DS_OUTPUT_LIGHTBAR_SETUP_LIGHT_OUT
     else:
-        # Control directo de Lightbar RGB + LEDs centrales de jugador + LED de micrófono
+        # control directo de lightbar rgb + leds centrales de jugador + led de microfono
         buf[base + 1] = 0x01 | 0x04 | 0x10  # MIC_MUTE_LED (0x01) | LIGHTBAR (0x04) | PLAYER_INDICATOR (0x10)
         buf[base + 8] = 0x01 if mic_mute else 0x00
         buf[base + 38] = 0x01  # DS_OUTPUT_VALID_FLAG2_LED_BRIGHTNESS_CONTROL_ENABLE (sin LIGHT_OUT)
@@ -645,7 +645,7 @@ def _write_dualsense_packet(k32, h, is_bt: bool, r: int, g: int, b: int,
         if k32.WriteFile(h, raw, len(pkt), ctypes.byref(written), None):
             return True
 
-    # Fallback vía HidD_SetOutputReport si WriteFile fue rechazado por el stack HID
+    # fallback via hidd_setoutputreport si writefile fue rechazado por el stack hid
     try:
         hid = ctypes.WinDLL("hid")
         hid.HidD_SetOutputReport.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.ULONG]
@@ -1182,7 +1182,7 @@ class DualSenseBridge:
             bt_path = _find_bt_dualsense_path()
             if not self.enabled or self.mode == "off" or not is_vigembus_installed() or not dll_path or not bt_path:
                 self.active = False
-                # Aunque el puente ViGEm no esté activo (o el mando esté por USB), mantenemos LEDs y telemetría
+                # aunque el puente vigem no este activo (o el mando este por usb), mantenemos leds y telemetria
                 paths = _find_all_dualsense_paths()
                 if paths:
                     p0 = paths[0]
@@ -1258,7 +1258,7 @@ class DualSenseBridge:
             vigem.vigem_disconnect.argtypes = [ctypes.c_void_p]
             vigem.vigem_free.argtypes = [ctypes.c_void_p]
 
-            # Activar modo completo 0x31 en el DualSense Bluetooth
+            # activar modo completo 0x31 en el dualsense bluetooth
             hw_sensors.dualsense_request_full_mode(bt_path)
             time.sleep(0.05)
             self._apply_leds_now(force_reset=True)
