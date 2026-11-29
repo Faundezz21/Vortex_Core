@@ -257,6 +257,42 @@ class TrayPopupMenu:
             user32.TranslateMessage(ctypes.byref(msg))
             user32.DispatchMessageW(ctypes.byref(msg))
 
+    def _pick_tray_hz_options(self) -> list[int]:
+        avail = sorted({int(h) for h in (self._state.get("available_hz") or []) if int(h) >= 24})
+        if not avail:
+            return []
+        if len(avail) <= 4:
+            return avail
+        cur = int(self._state.get("current_hz") or 0)
+        picked = {avail[0], avail[-1]}
+        if 60 in avail:
+            picked.add(60)
+        if cur in avail:
+            picked.add(cur)
+        for pref in (180, 165, 144, 120, 75):
+            if len(picked) >= 4:
+                break
+            if pref in avail:
+                picked.add(pref)
+        while len(picked) < 4:
+            for h in reversed(avail):
+                picked.add(h)
+                if len(picked) >= 4:
+                    break
+        return sorted(picked)[:4]
+
+    def _compute_display_card_height(self) -> int:
+        s = self._s
+        displays = (self._state.get("displays") or [])[:4]
+        hz_opts = self._pick_tray_hz_options()
+        ch = s(24)  # Título de tarjeta + botón Identificar
+        if hz_opts:
+            ch += s(30)  # Fila de píldoras de Hz
+        if displays:
+            ch += len(displays) * s(28) + s(4)  # Filas por monitor (Conectar / Desconectar)
+        ch += s(30) + s(6)  # Fila de modo de proyección (Extender / Solo 1 / Solo 2 / Duplicar)
+        return ch
+
     def _refresh_and_position(self):
         try:
             self._dpi = user32.GetDpiForWindow(self.hwnd) or 96
@@ -267,13 +303,15 @@ class TrayPopupMenu:
         except Exception:
             self._state = {}
         s = self._s
+        disp_card_h = self._compute_display_card_height()
         h = s(12) + s(24) + s(8) + s(32) + s(10)  # Header + Abrir Hub
         h += s(62) + s(8)  # Tarjeta Energía
         h += s(62) + s(8)  # Tarjeta Ventiladores
+        h += disp_card_h + s(8)  # Tarjeta Pantallas y Hz
         h += s(104) + s(8)  # Tarjeta Switches (3 filas)
         h += s(32) + s(6) + s(30) + s(12)  # Liberar RAM + Salir
 
-        self._win_w = s(316)
+        self._win_w = s(328)
         self._win_h = h
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
@@ -425,6 +463,60 @@ class TrayPopupMenu:
         _add_btn(in_pad, y + s(24), in_pad + fw, y + s(54), s(8), "Automático", "set_fan", "auto", active=not is_turbo)
         _add_btn(in_pad + fw + s(6), y + s(24), in_pad + in_w, y + s(54), s(8), "Máximo (100%)", "set_fan", "max", active=is_turbo)
         y += s(70)
+
+        # 3.5. Tarjeta Bento: Pantallas y Frecuencia (Hz)
+        disp_card_h = self._compute_display_card_height()
+        self._gp_round_rect(gp, pad, y, pad + cw, y + disp_card_h, s(11), ARGB_CARD, ARGB_BORDER, 1.0)
+        self._gp_round_rect(gp, pad + s(10), y + s(1), pad + cw - s(10), y + s(2), 0, ARGB_GLASS_TOP)
+        cur_hz = int(self._state.get("current_hz") or 0)
+        hdr_txt = f"PANTALLAS Y HZ ({cur_hz} Hz)" if cur_hz else "PANTALLAS Y HZ"
+        self._draw_text(hdc, hdr_txt, pad + s(10), y + s(4), pad + cw - s(80), y + s(22), COL_MUTED, f_sec)
+        _add_btn(pad + cw - s(76), y + s(4), pad + cw - s(8), y + s(21), s(5), "Identificar", "identify_displays")
+        dy = y + s(24)
+
+        # Píldoras rápidas de Hz para el monitor principal
+        hz_opts = self._pick_tray_hz_options()
+        if hz_opts:
+            hw = (in_w - s(4) * (len(hz_opts) - 1)) / float(len(hz_opts))
+            for i, hz_val in enumerate(hz_opts):
+                hx = in_pad + i * (hw + s(4))
+                _add_btn(hx, dy, hx + hw, dy + s(25), s(7), f"{hz_val} Hz", "set_hz", hz_val, active=(hz_val == cur_hz))
+            dy += s(30)
+
+        # Lista de monitores con botón directo Conectar / Desconectar
+        displays = (self._state.get("displays") or [])[:4]
+        active_count = sum(1 for d in displays if d.get("attached"))
+        for idx, d in enumerate(displays, 1):
+            att = bool(d.get("attached"))
+            m_lbl = str(d.get("monitor") or f"Pantalla {idx}")
+            if m_lbl == "Generic PnP Monitor":
+                m_lbl = f"Pantalla {idx}"
+            if att:
+                info_txt = f"{idx} · {m_lbl} ({d.get('width', 1920)}×{d.get('height', 1080)} · {d.get('current_hz', 60)}Hz)"
+            else:
+                info_txt = f"{idx} · {m_lbl} (Desconectada)"
+            self._draw_text(
+                hdc, info_txt, in_pad + s(2), dy, in_pad + in_w - s(84), dy + s(24),
+                COL_TEXT if att else COL_MUTED, f_pill,
+            )
+            btn_x1, btn_x2 = in_pad + in_w - s(80), in_pad + in_w
+            if att and active_count <= 1:
+                _add_btn(btn_x1, dy + s(2), btn_x2, dy + s(24), s(6), "Principal", "open_hub", active=True)
+            elif att:
+                _add_btn(btn_x1, dy + s(2), btn_x2, dy + s(24), s(6), "Desconectar", "toggle_display", d.get("id"), danger=True)
+            else:
+                _add_btn(btn_x1, dy + s(2), btn_x2, dy + s(24), s(6), "Conectar", "toggle_display", d.get("id"), active=True)
+            dy += s(28)
+        if displays:
+            dy += s(4)
+
+        # Modo de proyección rápido en 1 clic
+        proj_modes = [("extend", "Extender"), ("internal", "Solo 1"), ("external", "Solo 2"), ("clone", "Duplicar")]
+        pm_w = (in_w - s(4) * 3) / 4.0
+        for i, (pk, pl) in enumerate(proj_modes):
+            px = in_pad + i * (pm_w + s(4))
+            _add_btn(px, dy, px + pm_w, dy + s(25), s(7), pl, "set_projection", pk)
+        y += disp_card_h + s(8)
 
         # 4. Tarjeta Bento: Switches rápidos
         self._gp_round_rect(gp, pad, y, pad + cw, y + s(104), s(11), ARGB_CARD, ARGB_BORDER, 1.0)
