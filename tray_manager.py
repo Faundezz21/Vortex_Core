@@ -634,6 +634,18 @@ class SystemTrayApp:
         gm = getattr(self.manager, "_gamemode_ref", None)
         ov_on = bool(ov.get_config().get("enabled")) if ov and hasattr(ov, "get_config") else False
         gm_on = bool(getattr(gm, "enabled", False)) if gm else False
+        displays = []
+        cur_hz = 0
+        avail_hz = []
+        if display_manager is not None:
+            try:
+                displays = display_manager.list_displays()
+                primary = next((d for d in displays if d.get("is_primary")), displays[0] if displays else None)
+                if primary:
+                    cur_hz = int(primary.get("current_hz") or 0)
+                    avail_hz = list(primary.get("available_hz") or [])
+            except Exception:
+                pass
         return {
             "cpu_temp": tel.get("cpu_temp"),
             "gpu_temp": tel.get("gpu_temp"),
@@ -642,6 +654,9 @@ class SystemTrayApp:
             "overlay_enabled": ov_on,
             "gamemode_enabled": gm_on,
             "temp_icon": self.temp_icon_enabled,
+            "displays": displays,
+            "current_hz": cur_hz,
+            "available_hz": avail_hz,
         }
 
     def _handle_menu_action(self, action: str, payload=None):
@@ -656,6 +671,20 @@ class SystemTrayApp:
             self.manager.set_fan(payload)
         elif action == "set_hz" and display_manager is not None and payload:
             display_manager.set_refresh_rate(payload)
+        elif action == "toggle_display" and display_manager is not None and payload:
+            try:
+                displays = display_manager.list_displays()
+                target = next((d for d in displays if d.get("id") == payload), None)
+                if target and target.get("attached"):
+                    display_manager.disconnect_display(payload)
+                elif target:
+                    display_manager.connect_display(payload)
+            except Exception:
+                pass
+        elif action == "set_projection" and display_manager is not None and payload:
+            display_manager.set_projection_mode(payload)
+        elif action == "identify_displays" and display_manager is not None:
+            display_manager.identify_displays()
         elif action == "clean_ram":
             self.manager.clean_ram()
         elif action == "toggle_overlay":

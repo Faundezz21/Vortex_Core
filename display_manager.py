@@ -99,7 +99,7 @@ def config_path() -> str:
 
 
 def load_config() -> dict:
-    cfg = {"auto_hz": False, "ac_hz": None, "battery_hz": None}
+    cfg = {"auto_hz": False, "ac_hz": None, "battery_hz": None, "monitors": {}}
     try:
         with open(config_path(), encoding="utf-8") as f:
             data = json.load(f)
@@ -109,6 +109,16 @@ def load_config() -> dict:
             for k in ("ac_hz", "battery_hz"):
                 v = data.get(k)
                 cfg[k] = int(v) if isinstance(v, (int, float)) and int(v) >= 24 else None
+            if isinstance(data.get("monitors"), dict):
+                clean_mons = {}
+                for mk, mv in data["monitors"].items():
+                    if isinstance(mv, dict):
+                        w = int(mv.get("width") or 0)
+                        h = int(mv.get("height") or 0)
+                        hz = int(mv.get("hz") or 0)
+                        if w >= 800 and h >= 600 and hz >= 24:
+                            clean_mons[str(mk)] = {"width": w, "height": h, "hz": hz}
+                cfg["monitors"] = clean_mons
     except (OSError, ValueError, TypeError):
         pass
     return cfg
@@ -116,11 +126,115 @@ def load_config() -> dict:
 
 def save_config(cfg: dict) -> None:
     try:
+        existing = load_config()
+        merged = {
+            "auto_hz": bool(cfg.get("auto_hz", existing.get("auto_hz", False))),
+            "ac_hz": cfg.get("ac_hz", existing.get("ac_hz")),
+            "battery_hz": cfg.get("battery_hz", existing.get("battery_hz")),
+            "monitors": cfg.get("monitors") if isinstance(cfg.get("monitors"), dict) else existing.get("monitors", {}),
+        }
         os.makedirs(os.path.dirname(config_path()), exist_ok=True)
         with open(config_path(), "w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2)
+            json.dump(merged, f, indent=2)
     except OSError:
         pass
+
+
+def _monitor_keys(device_name: str | None, monitor_name: str | None = None) -> list[str]:
+    keys = []
+    if monitor_name and monitor_name not in ("Monitor", "Generic PnP Monitor", "Desconectada"):
+        keys.append(f"name:{monitor_name.strip().upper()}")
+    if device_name:
+        if not monitor_name:
+            try:
+                targets = _query_display_targets(return_details=False)
+                edid = (targets.get(device_name) or "").strip()
+                if edid:
+                    keys.insert(0, f"name:{edid.upper()}")
+            except Exception:
+                pass
+        keys.append(f"id:{device_name.strip().upper()}")
+    return keys
+
+
+def save_monitor_preference(device_name: str | None, width: int, height: int, hz: int, monitor_name: str | None = None) -> None:
+    """Guarda la resolución y Hz preferidos del usuario para este monitor."""
+    if width < 800 or height < 600 or hz < 24:
+        return
+    cfg = load_config()
+    mons = dict(cfg.get("monitors") or {})
+    pref = {"width": int(width), "height": int(height), "hz": int(hz)}
+    for k in _monitor_keys(device_name, monitor_name):
+        mons[k] = pref
+    cfg["monitors"] = mons
+    save_config(cfg)
+
+
+def get_monitor_preference(device_name: str | None, monitor_name: str | None = None) -> dict | None:
+    """Obtiene la resolución y Hz guardados para este monitor (priorizando nombre EDID sobre número DISPLAY)."""
+    cfg = load_config()
+    mons = cfg.get("monitors") or {}
+    for k in _monitor_keys(device_name, monitor_name):
+        if k in mons:
+            return mons[k]
+    return None
+
+
+def _select_best_mode_for_device(user32, device_name: str, monitor_name: str | None = None) -> tuple[int, int, int, int] | None:
+    """
+    Elige el modo óptimo al reconectar una pantalla:
+    1. Si el usuario tiene una preferencia guardada (ej. 1920x1080 @ 180 Hz), la respeta exactamente.
+    2. Si no hay preferencia guardada, prioriza la resolución que soporte la mayor frecuencia Hz
+       (ej. 1920x1080 @ 180 Hz) en vez de modos 4K de reescalado a 60 Hz (3840x2160 @ 60 Hz).
+    """
+    pref = get_monitor_preference(device_name, monitor_name)
+    modes: list[tuple[int, int, int, int]] = []
+    idx = 0
+    probe = DEVMODEW()
+    probe.dmSize = ctypes.sizeof(DEVMODEW)
+    while user32.EnumDisplaySettingsW(device_name, idx, ctypes.byref(probe)):
+        w, h, hz, bpp = int(probe.dmPelsWidth), int(probe.dmPelsHeight), int(probe.dmDisplayFrequency), int(probe.dmBitsPerPel)
+        if w >= 800 and h >= 600 and hz >= 24 and bpp >= 32:
+            modes.append((w, h, hz, bpp))
+        idx += 1
+        if idx > 2048:
+            break
+    if not modes:
+        return None
+
+    if pref:
+        pw, ph, phz = int(pref["width"]), int(pref["height"]), int(pref["hz"])
+        # 1a. Coincidencia exacta de resolución y Hz
+        exact = [m for m in modes if m[0] == pw and m[1] == ph and m[2] == phz]
+        if exact:
+            return max(exact, key=lambda m: m[3])
+        # 1b. Misma resolución con el Hz más cercano o más alto
+        same_res = [m for m in modes if m[0] == pw and m[1] == ph]
+        if same_res:
+            return min(same_res, key=lambda m: (abs(m[2] - phz), -m[2]))
+
+    # 2. Sin preferencia previa (o resolución no disponible):
+    # Si el monitor soporta alta tasa de refresco (>=100 Hz, ej. 180 Hz en 1920x1080),
+    # priorizar la máxima frecuencia Hz para evitar caer en 3840x2160 @ 60 Hz de reescalado.
+    max_hz = max(m[2] for m in modes)
+    if max_hz >= 100:
+        return max(
+            modes,
+            key=lambda m: (
+                m[2],
+                1 if (m[0] == 1920 and m[1] == 1080) else 0,
+                m[0] * m[1] if m[0] <= 2560 else 0,
+            ),
+        )
+    # Para monitores estándar de 60/75 Hz, preferir 1920x1080 o la nativa <= 2560x1440 al máximo Hz
+    return max(
+        modes,
+        key=lambda m: (
+            1 if (m[0] == 1920 and m[1] == 1080) else (0 if m[0] <= 2560 else -1),
+            m[2],
+            m[0] * m[1],
+        ),
+    )
 
 
 def get_ac_plugged() -> bool | None:
@@ -435,6 +549,14 @@ def disconnect_display(device_name: str) -> dict:
     target = next((d for d in active if d["id"] == device_name), None)
     if not target:
         return {"status": "error", "message": "La pantalla ya está desconectada."}
+
+    # Guardar resolución y Hz actuales antes de desconectar (salvo que sea un modo 4K@60Hz accidental en un monitor de >=100Hz)
+    cur_w, cur_h, cur_hz = int(target.get("width") or 0), int(target.get("height") or 0), int(target.get("current_hz") or 0)
+    existing_pref = get_monitor_preference(device_name, target.get("monitor"))
+    if cur_w >= 800 and cur_h >= 600 and cur_hz >= 24:
+        if not (existing_pref and cur_w > 2560 and cur_hz <= 60 and existing_pref.get("hz", 0) > 60):
+            save_monitor_preference(device_name, cur_w, cur_h, cur_hz, target.get("monitor"))
+
     if target["is_primary"]:
         other = next((d for d in active if d["id"] != device_name), None)
         if other:
@@ -453,8 +575,33 @@ def disconnect_display(device_name: str) -> dict:
     return {"status": "error", "message": f"Windows devolvió código {rc}."}
 
 
+def restore_saved_monitor_modes() -> None:
+    """Restaura la resolución y Hz guardados (o óptimos) en todas las pantallas activas."""
+    if not IS_WINDOWS:
+        return
+    user32 = ctypes.windll.user32
+    for d in list_displays():
+        if not d.get("attached"):
+            continue
+        did = d["id"]
+        mname = d.get("monitor")
+        best = _select_best_mode_for_device(user32, did, mname)
+        if not best:
+            continue
+        bw, bh, bhz, _ = best
+        if int(d.get("width") or 0) != bw or int(d.get("height") or 0) != bh or int(d.get("current_hz") or 0) != bhz:
+            cur = DEVMODEW()
+            cur.dmSize = ctypes.sizeof(DEVMODEW)
+            if user32.EnumDisplaySettingsW(did, ENUM_CURRENT_SETTINGS, ctypes.byref(cur)):
+                cur.dmPelsWidth = bw
+                cur.dmPelsHeight = bh
+                cur.dmDisplayFrequency = bhz
+                cur.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY
+                user32.ChangeDisplaySettingsExW(did, ctypes.byref(cur), None, CDS_UPDATEREGISTRY, None)
+
+
 def connect_display(device_name: str) -> dict:
-    """Conecta (extiende) una pantalla desconectada al escritorio."""
+    """Conecta (extiende) una pantalla desconectada al escritorio restaurando su resolución y Hz preferidos."""
     if not IS_WINDOWS:
         return {"status": "error", "message": "Solo compatible con Windows."}
     displays = list_displays()
@@ -468,6 +615,8 @@ def connect_display(device_name: str) -> dict:
         # Activar pantalla desconectada vía SetDisplayConfig (extender todas las disponibles)
         try:
             ctypes.windll.user32.SetDisplayConfig(0, None, 0, None, 0x00000004 | 0x00000080)  # SDC_TOPOLOGY_EXTEND | SDC_APPLY
+            time.sleep(0.25)
+            restore_saved_monitor_modes()
             return {"status": "ok"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -484,19 +633,7 @@ def connect_display(device_name: str) -> dict:
 
     dm = DEVMODEW()
     dm.dmSize = ctypes.sizeof(DEVMODEW)
-    best = None
-    best_score = (-1, -1)
-    idx = 0
-    probe = DEVMODEW()
-    probe.dmSize = ctypes.sizeof(DEVMODEW)
-    while user32.EnumDisplaySettingsW(device_name, idx, ctypes.byref(probe)):
-        score = (int(probe.dmPelsWidth) * int(probe.dmPelsHeight), int(probe.dmDisplayFrequency))
-        if int(probe.dmBitsPerPel) >= 32 and score > best_score:
-            best_score = score
-            best = (int(probe.dmPelsWidth), int(probe.dmPelsHeight), int(probe.dmDisplayFrequency), int(probe.dmBitsPerPel))
-        idx += 1
-        if idx > 2048:
-            break
+    best = _select_best_mode_for_device(user32, device_name, target.get("monitor"))
 
     if best:
         dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency, dm.dmBitsPerPel = best
@@ -513,7 +650,8 @@ def connect_display(device_name: str) -> dict:
     user32.ChangeDisplaySettingsExW(device_name, ctypes.byref(dm), None, CDS_UPDATEREGISTRY | CDS_NORESET, None)
     rc = _commit_display_changes(user32)
     if rc == DISP_CHANGE_SUCCESSFUL:
-        return {"status": "ok"}
+        save_monitor_preference(device_name, int(dm.dmPelsWidth), int(dm.dmPelsHeight), int(dm.dmDisplayFrequency), target.get("monitor"))
+        return {"status": "ok", "width": int(dm.dmPelsWidth), "height": int(dm.dmPelsHeight), "hz": int(dm.dmDisplayFrequency)}
     return {"status": "error", "message": f"Windows devolvió código {rc}."}
 
 
@@ -554,6 +692,7 @@ def set_resolution(width: int, height: int, device_name: str | None = None) -> d
     cur.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY
     rc = user32.ChangeDisplaySettingsExW(target_dev, ctypes.byref(cur), None, CDS_UPDATEREGISTRY, None)
     if rc == DISP_CHANGE_SUCCESSFUL:
+        save_monitor_preference(target_dev, tw, th, best_hz)
         return {"status": "ok", "width": tw, "height": th, "hz": best_hz}
     return {"status": "error", "message": f"Windows devolvió código {rc}."}
 
@@ -568,6 +707,10 @@ def set_projection_mode(mode: str) -> dict:
         return {"status": "error", "message": "Modo de proyección inválido."}
     try:
         subprocess.Popen(["DisplaySwitch.exe", f"/{m}"], creationflags=CREATE_NO_WINDOW)
+        def _delayed_restore():
+            time.sleep(1.4)
+            restore_saved_monitor_modes()
+        threading.Thread(target=_delayed_restore, daemon=True).start()
         return {"status": "ok", "mode": m}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -941,6 +1084,7 @@ def set_refresh_rate(hz: int, device_name: str | None = None) -> dict:
     res = user32.ChangeDisplaySettingsExW(target_dev, ctypes.byref(mode), None, CDS_UPDATEREGISTRY, None)
     if res != DISP_CHANGE_SUCCESSFUL:
         return {"status": "error", "message": f"Windows rechazó el cambio a {target_hz} Hz (código {res})."}
+    save_monitor_preference(target_dev or info.get("id"), int(mode.dmPelsWidth), int(mode.dmPelsHeight), target_hz)
     return {"status": "ok", "current_hz": target_hz, "device_name": target_dev or ""}
 
 
@@ -1036,17 +1180,19 @@ def get_full_state(include_brightness: bool = True) -> dict:
 
 
 class AutoHzWatcher:
-    """Vigila cambios entre cargador y batería para aplicar los Hz elegidos."""
+    """Vigila cambios entre cargador y batería y reconexión de pantallas para restaurar resolución y Hz."""
 
     def __init__(self):
         self.config = load_config()
         self._last_ac = None
+        self._last_attached: set[str] | None = None
 
     def reload(self, new_cfg: dict) -> dict:
         self.config = {
             "auto_hz": bool(new_cfg.get("auto_hz", self.config["auto_hz"])),
             "ac_hz": new_cfg.get("ac_hz", self.config["ac_hz"]),
             "battery_hz": new_cfg.get("battery_hz", self.config["battery_hz"]),
+            "monitors": self.config.get("monitors", {}),
         }
         save_config(self.config)
         self._last_ac = None
@@ -1054,7 +1200,27 @@ class AutoHzWatcher:
         return self.config
 
     def tick(self) -> None:
-        if not IS_WINDOWS or not self.config.get("auto_hz"):
+        if not IS_WINDOWS:
+            return
+        try:
+            displays = list_displays()
+            cur_attached = {d["id"] for d in displays if d.get("attached")}
+            if self._last_attached is not None:
+                newly_attached = cur_attached - self._last_attached
+                if newly_attached:
+                    restore_saved_monitor_modes()
+            else:
+                # En el primer arranque, registrar las preferencias actuales si son modos nativos válidos
+                for d in displays:
+                    if d.get("attached") and not get_monitor_preference(d["id"], d.get("monitor")):
+                        w, h, hz = int(d.get("width") or 0), int(d.get("height") or 0), int(d.get("current_hz") or 0)
+                        if w <= 2560 or hz > 60:
+                            save_monitor_preference(d["id"], w, h, hz, d.get("monitor"))
+            self._last_attached = cur_attached
+        except Exception:
+            pass
+
+        if not self.config.get("auto_hz"):
             return
         ac = get_ac_plugged()
         if ac is None or ac == self._last_ac:

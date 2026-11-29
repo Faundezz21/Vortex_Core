@@ -30,6 +30,7 @@ class DisplayManagerTests(unittest.TestCase):
         with patch.object(display_manager, "IS_WINDOWS", True), \
              patch.object(display_manager, "get_display_modes", return_value=fake_modes), \
              patch.object(display_manager, "get_ac_plugged", side_effect=[False, False, True]), \
+             patch.object(display_manager, "list_displays", return_value=[]), \
              patch.object(display_manager, "set_refresh_rate") as mock_set:
             watcher.tick()  # Batería -> 60 Hz
             mock_set.assert_called_once_with(60)
@@ -41,6 +42,37 @@ class DisplayManagerTests(unittest.TestCase):
             fake_modes["current_hz"] = 60
             watcher.tick()  # Enchufado -> 165 Hz
             mock_set.assert_called_once_with(165)
+
+    def test_reconnect_prefers_saved_or_180hz_over_4k_60hz_downscaler(self):
+        fake_edid_modes = [
+            (3840, 2160, 60, 32),
+            (2560, 1440, 60, 32),
+            (1920, 1080, 60, 32),
+            (1920, 1080, 144, 32),
+            (1920, 1080, 180, 32),
+        ]
+
+        class FakeUser32:
+            def EnumDisplaySettingsW(self, dev, idx, dm_ptr):
+                if idx < 0 or idx >= len(fake_edid_modes):
+                    return 0
+                w, h, hz, bpp = fake_edid_modes[idx]
+                dm = ctypes.cast(dm_ptr, ctypes.POINTER(display_manager.DEVMODEW)).contents
+                dm.dmPelsWidth = w
+                dm.dmPelsHeight = h
+                dm.dmDisplayFrequency = hz
+                dm.dmBitsPerPel = bpp
+                return 1
+
+        import ctypes
+        u32 = FakeUser32()
+        with patch.object(display_manager, "get_monitor_preference", return_value=None):
+            best = display_manager._select_best_mode_for_device(u32, r"\\.\DISPLAY1", "MGMG2740P")
+            self.assertEqual(best, (1920, 1080, 180, 32))
+
+        with patch.object(display_manager, "get_monitor_preference", return_value={"width": 1920, "height": 1080, "hz": 144}):
+            best_saved = display_manager._select_best_mode_for_device(u32, r"\\.\DISPLAY1", "MGMG2740P")
+            self.assertEqual(best_saved, (1920, 1080, 144, 32))
 
 
 class TrayIconTests(unittest.TestCase):
