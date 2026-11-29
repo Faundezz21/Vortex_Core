@@ -483,23 +483,26 @@ class TrayPopupMenu:
                 _add_btn(hx, dy, hx + hw, dy + s(25), s(7), f"{hz_val} Hz", "set_hz", hz_val, active=(hz_val == cur_hz))
             dy += s(30)
 
-        # Lista de monitores con botón directo Conectar / Desconectar
+        # Lista de monitores con selección de Principal (★) y botón Conectar / Desconectar
         displays = (self._state.get("displays") or [])[:4]
         active_count = sum(1 for d in displays if d.get("attached"))
         for idx, d in enumerate(displays, 1):
             att = bool(d.get("attached"))
+            is_prim = bool(d.get("is_primary"))
             m_lbl = str(d.get("monitor") or f"Pantalla {idx}")
             if m_lbl == "Generic PnP Monitor":
                 m_lbl = f"Pantalla {idx}"
             if att:
-                info_txt = f"{idx} · {m_lbl} ({d.get('width', 1920)}×{d.get('height', 1080)} · {d.get('current_hz', 60)}Hz)"
+                star = "★" if is_prim else "☆"
+                info_txt = f"{star} {idx} · {m_lbl} ({d.get('width', 1920)}×{d.get('height', 1080)} · {d.get('current_hz', 60)}Hz)"
+                if not is_prim:
+                    _add_btn(in_pad, dy + s(2), in_pad + in_w - s(83), dy + s(24), s(6), info_txt, "set_primary_display", d.get("id"), active=False)
+                else:
+                    self._draw_text(hdc, info_txt, in_pad + s(4), dy, in_pad + in_w - s(84), dy + s(24), col_acc, f_pill)
             else:
-                info_txt = f"{idx} · {m_lbl} (Desconectada)"
-            self._draw_text(
-                hdc, info_txt, in_pad + s(2), dy, in_pad + in_w - s(84), dy + s(24),
-                COL_TEXT if att else COL_MUTED, f_pill,
-            )
-            btn_x1, btn_x2 = in_pad + in_w - s(80), in_pad + in_w
+                info_txt = f"○ {idx} · {m_lbl} (Desconectada)"
+                self._draw_text(hdc, info_txt, in_pad + s(4), dy, in_pad + in_w - s(84), dy + s(24), COL_MUTED, f_pill)
+            btn_x1, btn_x2 = in_pad + in_w - s(79), in_pad + in_w
             if att and active_count <= 1:
                 _add_btn(btn_x1, dy + s(2), btn_x2, dy + s(24), s(6), "Principal", "open_hub", active=True)
             elif att:

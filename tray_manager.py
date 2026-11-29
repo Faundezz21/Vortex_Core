@@ -670,7 +670,20 @@ class SystemTrayApp:
         elif action == "set_fan" and payload:
             self.manager.set_fan(payload)
         elif action == "set_hz" and display_manager is not None and payload:
-            display_manager.set_refresh_rate(payload)
+            try:
+                target_hz = int(payload)
+                display_manager.set_refresh_rate(target_hz)
+                # Aplicar también a cualquier otro monitor activo que soporte esta misma frecuencia Hz
+                for d in display_manager.list_displays():
+                    if d.get("attached") and target_hz in (d.get("available_hz") or []):
+                        display_manager.set_refresh_rate(target_hz, d.get("id"))
+            except Exception:
+                pass
+        elif action == "set_primary_display" and display_manager is not None and payload:
+            try:
+                display_manager.set_primary_display(payload)
+            except Exception:
+                pass
         elif action == "toggle_display" and display_manager is not None and payload:
             try:
                 displays = display_manager.list_displays()
