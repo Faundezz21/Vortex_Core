@@ -34,7 +34,7 @@ from tray_manager import (
     load_tray_config, save_tray_config,
 )
 
-# Modo línea de comandos para el instalador: "--set-autostart on|off", "--setup-apo" o "--setup-vigem"
+# modo linea de comandos para el instalador: "--set-autostart on|off", "--setup-apo" o "--setup-vigem"
 _CLI_MODE = __name__ == "__main__" and ("--set-autostart" in sys.argv or "--setup-apo" in sys.argv or "--setup-vigem" in sys.argv)
 
 try:
@@ -43,413 +43,31 @@ try:
 except ImportError:
     HAS_PSUTIL = False
 
-try:
-    from pycaw.pycaw import AudioUtilities
-    import comtypes
-    HAS_PYCAW = True
-except Exception:
-    HAS_PYCAW = False
-
-
-def _parse_audio_session_list(session_enum) -> list[dict]:
-    apps = []
-    if not session_enum:
-        return apps
-    from pycaw.pycaw import AudioSession, IAudioSessionControl2
-    for j in range(session_enum.GetCount()):
-        try:
-            ctl = session_enum.GetSession(j)
-            if not ctl:
-                continue
-            s = AudioSession(ctl.QueryInterface(IAudioSessionControl2))
-            v = s.SimpleAudioVolume
-            vol_pct = int(round(v.GetMasterVolume() * 100))
-            muted = bool(v.GetMute())
-            if s.Process:
-                raw_name = s.Process.name()
-                pid = s.ProcessId
-            else:
-                raw_name = "Sonidos del Sistema"
-                pid = 0
-
-            if any(x["pid"] == pid and x["name"] == raw_name for x in apps):
-                continue
-
-            nl = raw_name.lower()
-            if "spotify" in nl:
-                disp, icon = "Spotify", "🎵"
-            elif "discord" in nl:
-                disp, icon = "Discord", "💬"
-            elif "chrome" in nl:
-                disp, icon = "Google Chrome", "🌐"
-            elif "brave" in nl:
-                disp, icon = "Brave Browser", "🦁"
-            elif "edge" in nl:
-                disp, icon = "Microsoft Edge", "🌊"
-            elif "steam" in nl:
-                disp, icon = "Steam", "🎮"
-            elif any(g in nl for g in ["cs2", "valorant", "cyberpunk", "cod", "fortnite", "apex", "game"]):
-                disp, icon = raw_name.replace(".exe", ""), "🎯"
-            elif "system" in nl or "sonidos" in nl:
-                disp, icon = "Sonidos del Sistema", "🔔"
-            else:
-                disp, icon = raw_name.replace(".exe", ""), "🔊"
-
-            apps.append({
-                "pid": pid,
-                "name": raw_name,
-                "display_name": disp,
-                "volume": vol_pct,
-                "muted": muted,
-                "icon": icon,
-            })
-        except Exception:
-            pass
-    return apps
-
-
-def get_audio_mixer_data() -> dict:
-    """Obtiene volumen maestro, apps por salida activa y estado del micrófono (estilo EarTrumpet)."""
-    res = {
-        "master": {"volume": None, "muted": None, "device_name": None},
-        "apps": [],
-        "devices": [],
-        "mic": None,
-        "mics": [],
-    }
-    if not HAS_PYCAW:
-        return res
-
-    try:
-        comtypes.CoInitialize()
-        from pycaw.pycaw import EDataFlow, ERole
-        enum = AudioUtilities.GetDeviceEnumerator()
-        try:
-            default_id = enum.GetDefaultAudioEndpoint(
-                EDataFlow.eRender.value, ERole.eConsole.value
-            ).GetId()
-        except Exception:
-            default_id = None
-
-        col = enum.EnumAudioEndpoints(EDataFlow.eRender.value, 1)  # DEVICE_STATE_ACTIVE
-        for i in range(col.GetCount()):
-            try:
-                imm_dev = col.Item(i)
-                did = imm_dev.GetId()
-                ad = AudioUtilities.CreateDevice(imm_dev)
-                ev = ad.EndpointVolume
-                vol_pct = int(round(ev.GetMasterVolumeLevelScalar() * 100))
-                muted = bool(ev.GetMute())
-                name = getattr(ad, "FriendlyName", None) or "Dispositivo de audio"
-                try:
-                    se = ad.AudioSessionManager.GetSessionEnumerator()
-                    apps = _parse_audio_session_list(se)
-                except Exception:
-                    apps = []
-                is_def = did == default_id
-                dev_entry = {
-                    "id": did,
-                    "name": str(name),
-                    "is_default": is_def,
-                    "volume": vol_pct,
-                    "muted": muted,
-                    "apps": apps,
-                }
-                res["devices"].append(dev_entry)
-                if is_def:
-                    res["master"] = {"volume": vol_pct, "muted": muted, "device_name": str(name)}
-                    res["apps"] = apps
-            except Exception:
-                continue
-
-        res["devices"].sort(key=lambda d: (not d["is_default"], d["name"].lower()))
-        if res["master"]["volume"] is None and res["devices"]:
-            first = res["devices"][0]
-            res["master"] = {"volume": first["volume"], "muted": first["muted"], "device_name": first["name"]}
-            res["apps"] = first["apps"]
-
-        # Dispositivos de entrada (micrófonos)
-        try:
-            default_mic_id = enum.GetDefaultAudioEndpoint(
-                EDataFlow.eCapture.value, ERole.eConsole.value
-            ).GetId()
-        except Exception:
-            default_mic_id = None
-
-        try:
-            mic_col = enum.EnumAudioEndpoints(EDataFlow.eCapture.value, 1)
-            for i in range(mic_col.GetCount()):
-                try:
-                    imm_mic = mic_col.Item(i)
-                    mid = imm_mic.GetId()
-                    ad = AudioUtilities.CreateDevice(imm_mic)
-                    ev = ad.EndpointVolume
-                    m_vol = int(round(ev.GetMasterVolumeLevelScalar() * 100))
-                    m_muted = bool(ev.GetMute())
-                    m_name = getattr(ad, "FriendlyName", None) or "Micrófono"
-                    is_def_mic = mid == default_mic_id
-                    if is_def_mic and m_vol >= 100:
-                        boost_db = _load_mic_boost_db()
-                        if boost_db > 0:
-                            m_vol = min(200, 100 + int(round(boost_db / 0.15)))
-                    mic_entry = {
-                        "id": mid,
-                        "name": str(m_name),
-                        "is_default": is_def_mic,
-                        "volume": m_vol,
-                        "muted": m_muted,
-                    }
-                    res["mics"].append(mic_entry)
-                    if is_def_mic:
-                        res["mic"] = mic_entry
-                except Exception:
-                    continue
-            res["mics"].sort(key=lambda m: (not m["is_default"], m["name"].lower()))
-            if res["mic"] is None and res["mics"]:
-                res["mic"] = res["mics"][0]
-        except Exception:
-            pass
-    except Exception:
-        pass
-    finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
-
-    return res
-
-
-def set_app_volume_state(pid: int = None, name: str = None, volume: float = None, muted: bool = None, device_id: str = None) -> bool:
-    """Ajusta el volumen o silencio de una app específica en el dispositivo indicado (o el predeterminado)."""
-    if not HAS_PYCAW:
-        return False
-    found = False
-    try:
-        comtypes.CoInitialize()
-        if device_id:
-            from pycaw.pycaw import AudioSession, IAudioSessionControl2
-            enum = AudioUtilities.GetDeviceEnumerator()
-            ad = AudioUtilities.CreateDevice(enum.GetDevice(str(device_id)))
-            se = ad.AudioSessionManager.GetSessionEnumerator()
-            sessions = [AudioSession(se.GetSession(j).QueryInterface(IAudioSessionControl2)) for j in range(se.GetCount()) if se.GetSession(j)]
-        else:
-            sessions = AudioUtilities.GetAllSessions()
-        for s in sessions:
-            match = False
-            if pid is not None and pid != 0 and s.ProcessId == pid:
-                match = True
-            elif s.Process and name and s.Process.name().lower() == name.lower():
-                match = True
-            elif not s.Process and name and any(k in name.lower() for k in ["system", "sonidos"]):
-                match = True
-
-            if match:
-                v = s.SimpleAudioVolume
-                if volume is not None:
-                    target = max(0.0, min(1.0, float(volume) / 100.0))
-                    v.SetMasterVolume(target, None)
-                if muted is not None:
-                    v.SetMute(bool(muted), None)
-                found = True
-    except Exception:
-        pass
-    finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
-    return found
-
-
-def set_master_volume_state(volume: float = None, muted: bool = None, device_id: str = None) -> bool:
-    """Ajusta el volumen general del dispositivo de salida indicado (o el predeterminado)."""
-    if not HAS_PYCAW:
-        return False
-    ok = False
-    try:
-        comtypes.CoInitialize()
-        if device_id:
-            enum = AudioUtilities.GetDeviceEnumerator()
-            spk = AudioUtilities.CreateDevice(enum.GetDevice(str(device_id)))
-        else:
-            spk = AudioUtilities.GetSpeakers()
-        if spk:
-            vol = spk.EndpointVolume
-            if volume is not None:
-                val = max(0.0, min(1.0, float(volume) / 100.0))
-                vol.SetMasterVolumeLevelScalar(val, None)
-            if muted is not None:
-                vol.SetMute(bool(muted), None)
-            ok = True
-    except Exception:
-        pass
-    finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
-    return ok
-
-
-def _vortex_cfg_dir() -> str:
-    d = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub")
-    os.makedirs(d, exist_ok=True)
-    return d
-
-
-def _load_mic_boost_db() -> float:
-    try:
-        with open(os.path.join(_vortex_cfg_dir(), "audio_mic.json"), encoding="utf-8") as f:
-            val = float(json.load(f).get("boost_db", 0.0))
-            return max(0.0, min(15.0, val))
-    except Exception:
-        return 0.0
-
-
-def _save_mic_boost_db(boost_db: float):
-    try:
-        with open(os.path.join(_vortex_cfg_dir(), "audio_mic.json"), "w", encoding="utf-8") as f:
-            json.dump({"boost_db": round(max(0.0, min(15.0, float(boost_db))), 2)}, f)
-    except Exception:
-        pass
-
-
-def _write_apo_config(eq_saved: dict = None, mic_boost_db: float = None) -> bool:
-    """Escribe config.txt de Equalizer APO separando reproducción (EQ) y captura (boost de micrófono)."""
-    apo_dir = r"C:\Program Files\EqualizerAPO\config"
-    if not os.path.isdir(apo_dir):
-        return False
-
-    if eq_saved is None:
-        try:
-            with open(os.path.join(_vortex_cfg_dir(), "audio_eq.json"), encoding="utf-8") as f:
-                eq_saved = json.load(f)
-        except Exception:
-            eq_saved = {}
-
-    if mic_boost_db is None:
-        mic_boost_db = _load_mic_boost_db()
-
-    freqs = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
-    enabled = bool((eq_saved or {}).get("enabled", False))
-    bands = (eq_saved or {}).get("bands")
-    preset = str((eq_saved or {}).get("preset", "custom"))
-
-    lines = ["# VortexCore Hub - Configuración global de audio\n"]
-    if isinstance(bands, list) and len(bands) == 10 and enabled:
-        lines.append("Stage: playback\n")
-        lines.append(f"# EQ Activo ({preset})\n")
-        lines.append("GraphicEQ: " + "; ".join(f"{freqs[i]} {bands[i]}" for i in range(10)) + "\n")
-    else:
-        lines.append("# GraphicEQ desactivado por VortexCore Hub (Modo Normal / Bypass)\n")
-
-    if mic_boost_db and mic_boost_db > 0.05:
-        lines.append("Stage: capture\n")
-        lines.append(f"Preamp: {round(float(mic_boost_db), 2)} dB\n")
-
-    try:
-        with open(os.path.join(apo_dir, "config.txt"), "w", encoding="utf-8") as f:
-            f.writelines(lines)
-        return True
-    except Exception:
-        return False
-
-
-def set_mic_volume_state(volume: float = None, muted: bool = None, device_id: str = None) -> bool:
-    """Ajusta el nivel (0-200%: hardware 0-100% + preamp APO hasta +15 dB) o silencio del micrófono."""
-    if not HAS_PYCAW:
-        return False
-    ok = False
-    try:
-        comtypes.CoInitialize()
-        from pycaw.pycaw import EDataFlow, ERole
-        enum = AudioUtilities.GetDeviceEnumerator()
-        if device_id:
-            imm = enum.GetDevice(str(device_id))
-        else:
-            imm = enum.GetDefaultAudioEndpoint(EDataFlow.eCapture.value, ERole.eConsole.value)
-        mic = AudioUtilities.CreateDevice(imm)
-        if mic:
-            vol = mic.EndpointVolume
-            if volume is not None:
-                pct = max(0.0, min(200.0, float(volume)))
-                hw_scalar = min(1.0, pct / 100.0)
-                vol.SetMasterVolumeLevelScalar(hw_scalar, None)
-                boost_db = round((pct - 100.0) * 0.15, 2) if pct > 100.0 else 0.0
-                _save_mic_boost_db(boost_db)
-                _write_apo_config(mic_boost_db=boost_db)
-            if muted is not None:
-                vol.SetMute(bool(muted), None)
-                if manager is not None:
-                    manager.telemetry["mic_muted"] = bool(muted)
-            ok = True
-    except Exception:
-        pass
-    finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
-    return ok
-
-
-def is_default_mic_muted() -> bool:
-    if not HAS_PYCAW:
-        return False
-    muted = False
-    try:
-        comtypes.CoInitialize()
-        from pycaw.pycaw import EDataFlow, ERole
-        enum = AudioUtilities.GetDeviceEnumerator()
-        imm = enum.GetDefaultAudioEndpoint(EDataFlow.eCapture.value, ERole.eConsole.value)
-        mic = AudioUtilities.CreateDevice(imm)
-        if mic:
-            muted = bool(mic.EndpointVolume.GetMute())
-    except Exception:
-        pass
-    finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
-    return muted
-
-
-EQ_PRESETS_MAP = {
-    "fps": [2, -1, -2, 0, 1, 2, 5, 6, 4, 2],
-    "bass": [8, 7, 5, 2, 0, 0, 1, 2, 2, 1],
-    "music": [4, 3, 1, 0, -1, 0, 2, 3, 4, 3],
-    "movie": [3, 2, 1, 2, 3, 4, 3, 2, 1, 1],
-    "flat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-}
-
-
-def get_current_eq_state() -> dict:
-    try:
-        with open(os.path.join(_vortex_cfg_dir(), "audio_eq.json"), encoding="utf-8") as f:
-            d = json.load(f)
-        if isinstance(d, dict):
-            return {"enabled": bool(d.get("enabled", True)), "preset": str(d.get("preset", "fps"))}
-    except Exception:
-        pass
-    return {"enabled": True, "preset": "fps"}
-
-
-def apply_eq_preset_name(preset: str) -> dict:
-    p = str(preset or "flat").lower()
-    if p not in EQ_PRESETS_MAP:
-        p = "flat"
-    enabled = p != "flat"
-    bands = EQ_PRESETS_MAP[p]
-    payload = {"enabled": enabled, "bands": bands, "preset": p}
-    try:
-        with open(os.path.join(_vortex_cfg_dir(), "audio_eq.json"), "w", encoding="utf-8") as f:
-            json.dump(payload, f)
-    except Exception:
-        pass
-    _write_apo_config(eq_saved=payload)
-    return payload
+from audio_eq_engine import (
+    HAS_PYCAW, _parse_audio_session_list, get_audio_mixer_data,
+    set_app_volume_state, set_master_volume_state, _vortex_cfg_dir,
+    _load_mic_boost_db, _save_mic_boost_db, _write_apo_config,
+    set_mic_volume_state, is_default_mic_muted, EQ_PRESETS_MAP,
+    get_current_eq_state, apply_eq_preset_name, APO_BASE_DIR,
+    APO_DOWNLOAD_URL, APO_LATEST_INSTALLER_URL, SENSOR_APP_URLS,
+    _apo_has_configured_device, _find_apo_selector_exe, get_apo_status,
+    install_equalizer_apo, sync_saved_audio_eq_to_apo,
+)
+from system_maintenance import (
+    get_system_specs, _set_startup_approved_registry, get_startup_apps,
+    toggle_startup_app, SAFE_DEBLOAT_CATALOG, get_installed_debloat_apps,
+    remove_debloat_apps, _cleanup_specs, _query_recycle_bin,
+    _dir_size_and_count, scan_disk_cleanup, run_disk_cleanup,
+    diagnose_hardware_health, select_primary_net_iface,
+    get_top_memory_processes,
+)
+from window_launcher import (
+    CREATE_NO_WINDOW, PORT, is_admin, get_app_dir, get_app_version,
+    APP_VERSION, request_admin_elevation, _find_suite_window_hwnd,
+    apply_window_icon, _refresh_edge_icon_cache, focus_existing_window,
+    launch_native_window, launch_update_installer, launch_or_focus_window,
+    check_and_focus_existing_instance,
+)
 
 
 def get_flyout_data() -> dict:
@@ -465,53 +83,6 @@ def get_flyout_data() -> dict:
     data["eq"] = get_current_eq_state()
     return data
 
-CREATE_NO_WINDOW = 0x08000000
-PORT = 8765
-
-
-def is_admin() -> bool:
-    try:
-        return ctypes.windll.shell32.IsUserAnAdmin() != 0
-    except Exception:
-        return False
-
-
-def get_app_dir() -> str:
-    """Retorna el directorio base de la aplicación (compatible con PyInstaller y script estándar)."""
-    if getattr(sys, 'frozen', False):
-        if hasattr(sys, '_MEIPASS'):
-            return sys._MEIPASS
-        return os.path.dirname(os.path.abspath(sys.executable))
-    return os.path.dirname(os.path.abspath(__file__))
-
-
-def get_app_version() -> str:
-    """Versión del archivo VERSION (se empaqueta junto a la app). 'dev' si no está."""
-    try:
-        with open(os.path.join(get_app_dir(), "VERSION"), encoding="utf-8") as vf:
-            return vf.read().strip() or "dev"
-    except OSError:
-        return "dev"
-
-
-APP_VERSION = get_app_version()
-
-
-def request_admin_elevation():
-    if not is_admin():
-        params = " ".join([f'"{arg}"' for arg in sys.argv[1:]])
-        if getattr(sys, 'frozen', False):
-            ret = ctypes.windll.shell32.ShellExecuteW(
-                None, "runas", sys.executable, params, None, 1
-            )
-        else:
-            script = os.path.abspath(sys.argv[0])
-            ret = ctypes.windll.shell32.ShellExecuteW(
-                None, "runas", sys.executable, f'"{script}" {params}', None, 1
-            )
-        if ret > 32:
-            sys.exit(0)
-
 
 class DefaultGUIDs:
     SAVER = "a1841308-3541-4fab-bc81-f71556f20b4a"
@@ -521,7 +92,7 @@ class DefaultGUIDs:
     THROTTLE_MAX = "bc5038f7-23e0-4960-96da-33abaf5935ec"
     THROTTLE_MIN = "893dee8e-2bef-41e0-89c6-b55d0929964c"
     TURBO_BOOST = "be337238-0d82-4146-a960-4f3749d470c7"
-    # Windows 10/11 Modern Standby Power Mode Overlays (Slider de Energía)
+    # windows 10/11 modern standby power mode overlays (slider de energia)
     OVERLAY_SAVER = "961cc777-2547-4f9d-8174-7d86181b8a7a"
     OVERLAY_BALANCED = "00000000-0000-0000-0000-000000000000"
     OVERLAY_HIGH_PERF = "ded574b5-45a0-4f42-8737-46345c09c238"
@@ -542,705 +113,8 @@ def set_windows_power_overlay(guid_str: str) -> bool:
         return False
 
 
-# ==============================================================================
-# 1. DETECCIÓN DINÁMICA DE HARDWARE REAL (ESPECIFICACIONES DE SILICIO)
-# ==============================================================================
-def get_system_specs() -> dict:
-    """Detecta de forma dinámica la marca, modelo, CPU, GPU y memoria del equipo actual."""
-    mfg = "PC Universal"
-    model = "Equipo de Rendimiento"
-    board = ""
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS", 0, winreg.KEY_READ) as k:
-            try: mfg, _ = winreg.QueryValueEx(k, "SystemManufacturer")
-            except Exception: pass
-            try: model, _ = winreg.QueryValueEx(k, "SystemProductName")
-            except Exception: pass
-            try: board, _ = winreg.QueryValueEx(k, "BaseBoardProduct")
-            except Exception: pass
-    except Exception:
-        pass
-    reg_mfg, reg_model = str(mfg).strip(), str(model).strip()
-    # el firmware manda: el registro puede estar modificado para imitar otra marca
-    smb = hw_sensors.read_smbios_system()
-    if smb.get("manufacturer") and smb.get("product"):
-        mfg, model = smb["manufacturer"], smb["product"]
-        board = smb.get("board") or board
+# 1. deteccion dinamica de hardware real (especificaciones de silicio)
 
-    mfg = str(mfg).strip()
-    model = str(model).strip()
-    if not mfg or mfg.lower() in ("system manufacturer", "to be filled by o.e.m."):
-        mfg = "Personalizado"
-    if not model or model.lower() in ("system product name", "to be filled by o.e.m."):
-        model = f"Placa Base {board}" if board else "Estación de Trabajo"
-
-    # CPU
-    cpu_name = "Procesador Multi-Núcleo"
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", 0, winreg.KEY_READ) as k:
-            cpu_raw, _ = winreg.QueryValueEx(k, "ProcessorNameString")
-            cpu_name = str(cpu_raw).strip()
-    except Exception:
-        pass
-
-    # GPU
-    gpu_name = "Gráficos de Sistema"
-    gpus = []
-    try:
-        class_base = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, class_base, 0, winreg.KEY_READ) as ck:
-            for i in range(winreg.QueryInfoKey(ck)[0]):
-                sub = winreg.EnumKey(ck, i)
-                if sub.isdigit():
-                    try:
-                        with winreg.OpenKey(ck, sub, 0, winreg.KEY_READ) as sk:
-                            desc, _ = winreg.QueryValueEx(sk, "DriverDesc")
-                            if desc and not desc.lower().startswith("microsoft basic"):
-                                gpus.append(str(desc).strip())
-                    except Exception:
-                        pass
-    except Exception:
-        pass
-
-    dedicated = [g for g in gpus if any(k in g.lower() for k in ["geforce", "rtx", "gtx", "quadro", "radeon rx", "radeon pro"])]
-    if dedicated:
-        gpu_name = dedicated[0]
-    elif gpus:
-        gpu_name = gpus[0]
-
-    # Memoria RAM
-    ram_gb = 16
-    if HAS_PSUTIL:
-        try:
-            mem = psutil.virtual_memory()
-            ram_gb = int(round(mem.total / (1024**3)))
-        except Exception:
-            pass
-
-    # Sistema Operativo
-    os_name = f"Windows {platform.release()}"
-
-    # Detección de Fabricante
-    mfg_lower = mfg.lower()
-    model_lower = model.lower()
-    is_hp = any(k in mfg_lower for k in ["hp", "hewlett"]) or any(k in model_lower for k in ["victus", "omen", "pavilion", "envy", "elitebook"])
-    is_asus = "asus" in mfg_lower or "rog" in model_lower or "tuf" in model_lower or "zenbook" in model_lower or "vivobook" in model_lower
-    is_lenovo = "lenovo" in mfg_lower or "legion" in model_lower or "loq" in model_lower or "ideapad" in model_lower or "thinkpad" in model_lower
-    is_dell = "dell" in mfg_lower or "alienware" in model_lower or "inspiron" in model_lower or "xps" in model_lower or "latitude" in model_lower
-    is_acer = "acer" in mfg_lower or "nitro" in model_lower or "predator" in model_lower or "swift" in model_lower or "aspire" in model_lower
-    is_msi = "msi" in mfg_lower or "micro-star" in mfg_lower
-    is_huawei = "huawei" in mfg_lower or "matebook" in model_lower
-    is_samsung = "samsung" in mfg_lower or "galaxy book" in model_lower
-    is_lg = "lg electronics" in mfg_lower or "gram" in model_lower
-    is_gigabyte = "gigabyte" in mfg_lower or "aorus" in model_lower or "aero" in model_lower
-    is_razer = "razer" in mfg_lower or "blade" in model_lower
-
-    if is_hp: brand = "HP"
-    elif is_asus: brand = "ASUS"
-    elif is_lenovo: brand = "Lenovo"
-    elif is_dell: brand = "Dell / Alienware"
-    elif is_acer: brand = "Acer"
-    elif is_msi: brand = "MSI"
-    elif is_huawei: brand = "Huawei"
-    elif is_samsung: brand = "Samsung"
-    elif is_lg: brand = "LG"
-    elif is_gigabyte: brand = "Gigabyte / AORUS"
-    elif is_razer: brand = "Razer"
-    else: brand = mfg
-
-    gpu_low = gpu_name.lower()
-    if any(k in gpu_low for k in ["nvidia", "geforce", "rtx", "gtx", "quadro"]):
-        gpu_vendor = "nvidia"
-    elif any(k in gpu_low for k in ["amd", "radeon"]):
-        gpu_vendor = "amd"
-    elif "intel" in gpu_low:
-        gpu_vendor = "intel"
-    else:
-        gpu_vendor = "other"
-
-    # Versiones amigables cortas
-    cpu_short = cpu_name
-    for r in ["13th Gen ", "12th Gen ", "14th Gen ", "11th Gen ", "(R)", "(TM)", "Processor", "Core"]:
-        cpu_short = cpu_short.replace(r, "")
-    cpu_short = " ".join(cpu_short.split())
-
-    gpu_short = gpu_name
-    for r in ["NVIDIA ", "GeForce ", "Laptop GPU", "Graphics"]:
-        gpu_short = gpu_short.replace(r, "")
-    gpu_short = " ".join(gpu_short.split())
-
-    model_short = model.replace("Victus by HP Gaming Laptop", "Victus").replace("HP ", "").strip()
-
-    return {
-        "manufacturer": brand,
-        "model": model,
-        "model_short": model_short,
-        "cpu": cpu_name,
-        "cpu_short": cpu_short,
-        "gpu": gpu_name,
-        "gpu_short": gpu_short,
-        "ram": f"{ram_gb} GB",
-        "ram_gb": ram_gb,
-        "os": os_name,
-        "arch": platform.machine() or "AMD64",
-        "gpu_vendor": gpu_vendor,
-        "is_hp": is_hp,
-        "is_asus": is_asus,
-        "is_lenovo": is_lenovo,
-        "is_dell": is_dell,
-        "is_acer": is_acer,
-        "is_msi": is_msi,
-        "fans_supported": is_hp or is_acer or is_lenovo or is_asus or is_dell,
-        "registry_brand": f"{reg_mfg} {reg_model}".strip(),
-        # el registro de windows dice otra marca que el firmware (truco para usar apps de otra marca)
-        "brand_spoofed": bool(smb.get("product")) and reg_model.lower() not in ("", smb.get("product", "").lower()),
-    }
-
-
-# ==============================================================================
-# 2. GESTOR DE APLICACIONES DE INICIO DE WINDOWS (NATIVO WINDOWS 10 / 11)
-# ==============================================================================
-def _set_startup_approved_registry(root, name: str, enable: bool) -> bool:
-    """Actualiza el registro nativo StartupApproved\\Run de Windows (0x02=Habilitado, 0x03=Deshabilitado)."""
-    sub = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
-    try:
-        existing_val = None
-        try:
-            with winreg.OpenKey(root, sub, 0, winreg.KEY_READ) as k:
-                existing_val, _ = winreg.QueryValueEx(k, name)
-        except Exception:
-            pass
-
-        if isinstance(existing_val, (bytes, bytearray)) and len(existing_val) >= 4:
-            new_val = bytearray(existing_val)
-            new_val[0] = 0x02 if enable else 0x03
-        else:
-            new_val = bytearray([0x02 if enable else 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-
-        with winreg.CreateKey(root, sub) as k:
-            winreg.SetValueEx(k, name, 0, winreg.REG_BINARY, bytes(new_val))
-        return True
-    except Exception:
-        return False
-
-
-def get_startup_apps() -> list[dict]:
-    """Obtiene la lista de aplicaciones que inician automáticamente con Windows sincronizada con Task Manager."""
-    apps = []
-    seen = set()
-
-    # 1. Leer estado real en StartupApproved\Run (Usuario y Sistema)
-    user_approved = {}
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", 0, winreg.KEY_READ) as k:
-            for i in range(winreg.QueryInfoKey(k)[1]):
-                name, val, _ = winreg.EnumValue(k, i)
-                if isinstance(val, (bytes, bytearray)) and len(val) > 0:
-                    user_approved[name.lower()] = (val[0] % 2 == 0)
-    except Exception:
-        pass
-
-    sys_approved = {}
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", 0, winreg.KEY_READ) as k:
-            for i in range(winreg.QueryInfoKey(k)[1]):
-                name, val, _ = winreg.EnumValue(k, i)
-                if isinstance(val, (bytes, bytearray)) and len(val) > 0:
-                    sys_approved[name.lower()] = (val[0] % 2 == 0)
-    except Exception:
-        pass
-
-    # 2. Restaurar cualquier clave que haya quedado en Run_VortexDisabled de versiones previas
-    for root, app_dict in [
-        (winreg.HKEY_CURRENT_USER, user_approved),
-        (winreg.HKEY_LOCAL_MACHINE, sys_approved)
-    ]:
-        dis_path = r"Software\Microsoft\Windows\CurrentVersion\Run_VortexDisabled"
-        run_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
-        try:
-            with winreg.OpenKey(root, dis_path, 0, winreg.KEY_READ) as dk:
-                to_restore = []
-                for i in range(winreg.QueryInfoKey(dk)[1]):
-                    name, val, typ = winreg.EnumValue(dk, i)
-                    to_restore.append((name, val, typ))
-                for name, val, typ in to_restore:
-                    try:
-                        with winreg.CreateKey(root, run_path) as rk:
-                            winreg.SetValueEx(rk, name, 0, typ, val)
-                        with winreg.OpenKey(root, dis_path, 0, winreg.KEY_SET_VALUE) as sk:
-                            winreg.DeleteValue(sk, name)
-                        app_dict[name.lower()] = False
-                        _set_startup_approved_registry(root, name, False)
-                    except Exception:
-                        pass
-        except Exception:
-            pass
-
-    # 3. Enumerar HKCU\...\Run
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ) as k:
-            for i in range(winreg.QueryInfoKey(k)[1]):
-                name, val, _ = winreg.EnumValue(k, i)
-                nl = name.lower()
-                seen.add(nl)
-                is_enabled = user_approved.get(nl, True)
-                base_impact = "Alto" if any(w in nl for w in ["discord", "steam", "epic", "spotify", "teams", "overwolf"]) else "Medio"
-                apps.append({
-                    "name": name,
-                    "command": str(val),
-                    "scope": "user",
-                    "enabled": is_enabled,
-                    "impact": base_impact if is_enabled else "Deshabilitado"
-                })
-    except Exception:
-        pass
-
-    # 4. Enumerar HKLM\...\Run
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ) as k:
-            for i in range(winreg.QueryInfoKey(k)[1]):
-                name, val, _ = winreg.EnumValue(k, i)
-                nl = name.lower()
-                if nl not in seen:
-                    seen.add(nl)
-                    is_enabled = user_approved.get(nl, sys_approved.get(nl, True))
-                    base_impact = "Alto" if any(w in nl for w in ["lghub", "razer", "armoury", "omen", "steelseries"]) else "Bajo"
-                    apps.append({
-                        "name": name,
-                        "command": str(val),
-                        "scope": "system",
-                        "enabled": is_enabled,
-                        "impact": base_impact if is_enabled else "Deshabilitado"
-                    })
-    except Exception:
-        pass
-
-    return apps
-
-
-def toggle_startup_app(name: str, scope: str = "user", enable: bool = True) -> bool:
-    """Habilita o deshabilita una aplicación de inicio en StartupApproved\\Run (sincronizado con Windows)."""
-    root_key = winreg.HKEY_LOCAL_MACHINE if scope == "system" else winreg.HKEY_CURRENT_USER
-    success = _set_startup_approved_registry(root_key, name, enable)
-
-    if not success or scope == "system":
-        if _set_startup_approved_registry(winreg.HKEY_CURRENT_USER, name, enable):
-            success = True
-
-    if not success:
-        try:
-            hex_data = "020000000000000000000000" if enable else "030000000000000000000000"
-            sub = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
-            cmd = ["reg", "add", sub, "/v", name, "/t", "REG_BINARY", "/d", hex_data, "/f"]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, creationflags=CREATE_NO_WINDOW)
-            success = (res.returncode == 0)
-        except Exception:
-            pass
-
-    return success
-
-
-# ==============================================================================
-# 3. WINDOWS DEBLOATER (PROTECCIÓN TOTAL DE MICROSOFT EDGE)
-# ==============================================================================
-SAFE_DEBLOAT_CATALOG = [
-    {"id": "Microsoft.BingNews", "name": "Microsoft Noticias", "desc": "Feed de noticias MSN y telemetría de contenido en segundo plano", "category": "Noticias & Feed", "size": "~35 MB"},
-    {"id": "Microsoft.BingWeather", "name": "Microsoft El Tiempo", "desc": "Widget del clima y telemetría de ubicación periódica", "category": "Tiempo", "size": "~42 MB"},
-    {"id": "Microsoft.GetHelp", "name": "Obtener Ayuda", "desc": "Asistente web de soporte técnico de Windows", "category": "Utilidades", "size": "~18 MB"},
-    {"id": "Microsoft.Getstarted", "name": "Sugerencias de Windows", "desc": "Consejos emergentes y recomendaciones promocionales de apps", "category": "Publicidad", "size": "~24 MB"},
-    {"id": "Microsoft.MicrosoftSolitaireCollection", "name": "Colección Solitario", "desc": "Juegos casuales preinstalados con anuncios integrados", "category": "Juegos", "size": "~78 MB"},
-    {"id": "Microsoft.People", "name": "Contactos de Windows", "desc": "Antigua libreta de contactos UWP descontinuada", "category": "Comunicación", "size": "~30 MB"},
-    {"id": "Microsoft.Todos", "name": "Microsoft To-Do", "desc": "Aplicación de tareas en la nube y sincronización", "category": "Productividad", "size": "~45 MB"},
-    {"id": "Microsoft.WindowsFeedbackHub", "name": "Centro de Opiniones", "desc": "Módulo de diagnósticos, encuestas y telemetría", "category": "Telemetría", "size": "~55 MB"},
-    {"id": "Microsoft.YourPhone", "name": "Enlace Móvil", "desc": "Sincronización con teléfono móvil en segundo plano", "category": "Conectividad", "size": "~85 MB"},
-    {"id": "Microsoft.ZuneVideo", "name": "Películas y TV", "desc": "Reproductor antiguo de video UWP de Microsoft", "category": "Multimedia", "size": "~60 MB"},
-    {"id": "Clipchamp.Clipchamp", "name": "Editor Clipchamp", "desc": "Editor de video en la nube promocionado por Windows", "category": "Multimedia", "size": "~90 MB"},
-    {"id": "Microsoft.549981C3F5F10", "name": "Cortana", "desc": "Asistente de voz Cortana en desuso por Microsoft", "category": "Asistente", "size": "~40 MB"},
-]
-
-# LISTA NEGRA ESTRICTA: ESTAS APLICACIONES NUNCA SE PUEDEN ELIMINAR (EDGE BLINDADO)
-PROTECTED_APP_SUBSTRINGS = ["edge", "microsoftedge", "webview", "store", "windowsstore", "calculator", "terminal", "photos"]
-
-def get_installed_debloat_apps() -> list[dict]:
-    """Escanea las aplicaciones de bloatware seguras que están actualmente instaladas."""
-    installed_ids = set()
-    try:
-        ps_cmd = "$ErrorActionPreference = 'SilentlyContinue'; (Get-AppxPackage).Name"
-        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=8, creationflags=CREATE_NO_WINDOW)
-        if res.returncode == 0 and res.stdout:
-            for line in res.stdout.splitlines():
-                if line.strip():
-                    installed_ids.add(line.strip().lower())
-    except Exception:
-        pass
-
-    results = []
-    for item in SAFE_DEBLOAT_CATALOG:
-        is_inst = any(item["id"].lower() == pkg for pkg in installed_ids)
-        results.append({
-            **item,
-            "installed": is_inst
-        })
-    return results
-
-def remove_debloat_apps(app_ids: list[str]) -> dict:
-    """Desinstala las apps seleccionadas con estricta protección de Microsoft Edge."""
-    removed = []
-    failed = []
-    for app_id in app_ids:
-        app_lower = app_id.lower()
-        # BLINDAJE DE MICROSOFT EDGE Y COMPONENTES CRÍTICOS
-        if any(p in app_lower for p in PROTECTED_APP_SUBSTRINGS):
-            print(f"BLOQUEADO POR SEGURIDAD: {app_id} es un componente protegido.")
-            continue
-
-        if not any(item["id"].lower() == app_lower for item in SAFE_DEBLOAT_CATALOG):
-            continue
-
-        try:
-            ps_cmd = f"$ErrorActionPreference = 'SilentlyContinue'; Get-AppxPackage -Name '{app_id}' | Remove-AppxPackage"
-            res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], timeout=20, creationflags=CREATE_NO_WINDOW)
-            if res.returncode == 0:
-                removed.append(app_id)
-            else:
-                failed.append(app_id)
-        except Exception:
-            failed.append(app_id)
-
-    return {"status": "ok", "removed": removed, "failed": failed}
-
-
-# ==============================================================================
-# 3.1 LIMPIADOR REAL DE TEMPORALES, CACHÉ DE SHADERS Y PAPELERA
-# ==============================================================================
-def _cleanup_specs() -> list[dict]:
-    local_app = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
-    win_root = os.environ.get("SystemRoot", r"C:\Windows")
-    user_temp = os.environ.get("TEMP") or os.path.join(local_app, "Temp")
-    return [
-        {
-            "id": "user_temp",
-            "name": "Temporales de usuario (%TEMP%)",
-            "desc": "Archivos temporales creados por instaladores y aplicaciones.",
-            "default_checked": True,
-            "paths": [user_temp],
-        },
-        {
-            "id": "win_temp",
-            "name": "Temporales de Windows",
-            "desc": "Archivos temporales del sistema operativo en Windows\\Temp.",
-            "default_checked": True,
-            "paths": [os.path.join(win_root, "Temp")],
-        },
-        {
-            "id": "dx_shader",
-            "name": "Caché de Shaders (DirectX / GPU)",
-            "desc": "Caché de sombreadores (D3DSCache, NVIDIA y AMD). Los juegos la regeneran sola si hace falta.",
-            "default_checked": True,
-            "paths": [
-                os.path.join(local_app, "D3DSCache"),
-                os.path.join(local_app, "NVIDIA", "DXCache"),
-                os.path.join(local_app, "NVIDIA", "GLCache"),
-                os.path.join(local_app, "AMD", "DxCache"),
-            ],
-        },
-        {
-            "id": "crash_dumps",
-            "name": "Volcados de errores (CrashDumps)",
-            "desc": "Registros antiguos de cierres inesperados de programas.",
-            "default_checked": True,
-            "paths": [os.path.join(local_app, "CrashDumps")],
-        },
-        {
-            "id": "win_update_cache",
-            "name": "Caché de Windows Update",
-            "desc": "Instaladores antiguos de actualizaciones ya aplicadas en SoftwareDistribution.",
-            "default_checked": False,
-            "paths": [os.path.join(win_root, "SoftwareDistribution", "Download")],
-        },
-        {
-            "id": "recycle_bin",
-            "name": "Papelera de reciclaje",
-            "desc": "Vacía de forma definitiva los archivos que ya enviaste a la Papelera.",
-            "default_checked": False,
-            "paths": [],
-            "special": "recycle_bin",
-        },
-    ]
-
-
-CLEANUP_CATEGORY_IDS = {c["id"] for c in _cleanup_specs()}
-
-
-def _query_recycle_bin() -> tuple[int, int]:
-    """Devuelve (bytes_total, num_items) de la Papelera de reciclaje mediante Win32."""
-    if sys.platform != "win32":
-        return (0, 0)
-    try:
-        class SHQUERYRBINFO(ctypes.Structure):
-            _fields_ = [
-                ("cbSize", wintypes.DWORD),
-                ("i64Size", ctypes.c_int64),
-                ("i64NumItems", ctypes.c_int64),
-            ]
-        info = SHQUERYRBINFO()
-        info.cbSize = ctypes.sizeof(SHQUERYRBINFO)
-        hr = ctypes.windll.shell32.SHQueryRecycleBinW(None, ctypes.byref(info))
-        if hr == 0:
-            return (max(0, int(info.i64Size)), max(0, int(info.i64NumItems)))
-    except Exception:
-        pass
-    return (0, 0)
-
-
-def _dir_size_and_count(dirs: list[str]) -> tuple[int, int]:
-    total_bytes = 0
-    file_count = 0
-    stack = [d for d in dirs if d and os.path.isdir(d)]
-    while stack:
-        cur = stack.pop()
-        try:
-            with os.scandir(cur) as it:
-                for entry in it:
-                    try:
-                        if entry.is_symlink():
-                            continue
-                        if entry.is_dir(follow_symlinks=False):
-                            stack.append(entry.path)
-                        elif entry.is_file(follow_symlinks=False):
-                            total_bytes += entry.stat(follow_symlinks=False).st_size
-                            file_count += 1
-                    except OSError:
-                        pass
-        except OSError:
-            pass
-    return (total_bytes, file_count)
-
-
-def scan_disk_cleanup() -> dict:
-    """Calcula el espacio real recuperable por categoría de limpieza segura."""
-    items = []
-    total_bytes = 0
-    for spec in _cleanup_specs():
-        if spec.get("special") == "recycle_bin":
-            b, cnt = _query_recycle_bin()
-        else:
-            b, cnt = _dir_size_and_count(spec["paths"])
-        total_bytes += b
-        items.append({
-            "id": spec["id"],
-            "name": spec["name"],
-            "desc": spec["desc"],
-            "default_checked": spec["default_checked"],
-            "bytes": b,
-            "mb": round(b / (1024 ** 2), 1),
-            "files": cnt,
-        })
-    return {
-        "items": items,
-        "total_bytes": total_bytes,
-        "total_mb": round(total_bytes / (1024 ** 2), 1),
-    }
-
-
-def run_disk_cleanup(target_ids: list[str]) -> dict:
-    """Elimina archivos de las categorías permitidas sin tocar archivos bloqueados en uso."""
-    specs = {c["id"]: c for c in _cleanup_specs()}
-    selected = [tid for tid in target_ids if tid in specs]
-    freed_bytes = 0
-    removed_files = 0
-    skipped_locked = 0
-    results = []
-
-    for tid in selected:
-        spec = specs[tid]
-        cat_freed = 0
-        cat_removed = 0
-        cat_locked = 0
-
-        if spec.get("special") == "recycle_bin":
-            rb_bytes, rb_items = _query_recycle_bin()
-            if rb_items > 0 or rb_bytes > 0:
-                try:
-                    # SHERB_NOCONFIRMATION(1) | SHERB_NOPROGRESSUI(2) | SHERB_NOSOUND(4)
-                    hr = ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 7)
-                    if hr == 0:
-                        cat_freed = rb_bytes
-                        cat_removed = rb_items
-                except Exception:
-                    pass
-        else:
-            for base in spec["paths"]:
-                if not base or not os.path.isdir(base):
-                    continue
-                try:
-                    for root, dirs_list, files in os.walk(base, topdown=False, followlinks=False):
-                        for fname in files:
-                            fp = os.path.join(root, fname)
-                            try:
-                                if os.path.islink(fp):
-                                    continue
-                                sz = os.path.getsize(fp)
-                                os.unlink(fp)
-                                cat_freed += sz
-                                cat_removed += 1
-                            except OSError:
-                                cat_locked += 1
-                        for dname in dirs_list:
-                            dp = os.path.join(root, dname)
-                            try:
-                                if not os.path.islink(dp):
-                                    os.rmdir(dp)
-                            except OSError:
-                                pass
-                except OSError:
-                    pass
-
-        freed_bytes += cat_freed
-        removed_files += cat_removed
-        skipped_locked += cat_locked
-        results.append({
-            "id": tid,
-            "freed_mb": round(cat_freed / (1024 ** 2), 1),
-            "removed_files": cat_removed,
-            "skipped_locked": cat_locked,
-        })
-
-    return {
-        "status": "ok",
-        "freed_bytes": freed_bytes,
-        "freed_mb": round(freed_bytes / (1024 ** 2), 1),
-        "removed_files": removed_files,
-        "skipped_locked": skipped_locked,
-        "results": results,
-    }
-
-
-# ==============================================================================
-# 4. DIAGNÓSTICO Y OPTIMIZACIÓN DE HARDWARE INTELLIGENCE
-# ==============================================================================
-def diagnose_hardware_health(manager_obj) -> dict:
-    """Realiza un diagnóstico de CPU, temperaturas, RAM y gobernadores."""
-    specs = manager_obj.system_specs
-    # Valores reales; si un sensor no está disponible se trata como "sin dato" (no se inventa)
-    cpu_temp_raw = manager_obj.telemetry.get("cpu_temp")
-    gpu_temp_raw = manager_obj.telemetry.get("gpu_temp")
-    cpu_temp = cpu_temp_raw if cpu_temp_raw is not None else 0
-    gpu_temp = gpu_temp_raw if gpu_temp_raw is not None else 0
-    ram_pct = manager_obj.telemetry.get("ram_pct") or 0
-    ram_free = manager_obj.telemetry.get("ram_free") or "N/D"
-
-    score = 100
-    recs = []
-
-    # Solo se recomiendan acciones que la app ejecuta de verdad y que hacen falta ahora
-    if cpu_temp >= 85:
-        score -= 22
-        recs.append({
-            "id": "limit_cpu",
-            "title": "Bajar la temperatura de la CPU",
-            "desc": f"La CPU está a {cpu_temp}°C. Limitarla al 95% suele bajar varios grados sin una pérdida de rendimiento notable.",
-            "impact": "Alto",
-            "action": "limit_cpu"
-        })
-    elif cpu_temp >= 72:
-        score -= 8
-        recs.append({
-            "id": "limit_cpu",
-            "title": "Reducir el calor de la CPU",
-            "desc": f"La CPU está a {cpu_temp}°C. Limitarla al 95% ayuda a mantenerla más fresca y silenciosa.",
-            "impact": "Medio",
-            "action": "limit_cpu"
-        })
-
-    if ram_pct > 70:
-        score -= 15
-        recs.append({
-            "id": "clean_ram",
-            "title": "Liberar memoria RAM",
-            "desc": f"La RAM está al {ram_pct}% de uso. Liberar la memoria en espera deja más espacio para juegos y programas.",
-            "impact": "Alto" if ram_pct > 85 else "Medio",
-            "action": "clean_ram"
-        })
-
-    condition = "Buena" if score >= 85 else "Mejorable" if score >= 70 else "Requiere atención"
-
-    return {
-        "health_score": max(50, min(100, score)),
-        "condition": condition,
-        "specs": specs,
-        "checks": [
-            {
-                "name": "Envolvente Térmica CPU",
-                "value": f"{cpu_temp}°C" if cpu_temp_raw is not None else "N/D (sin sensor)",
-                "status": "Normal" if cpu_temp < 75 else "Alerta",
-                "optimal": cpu_temp < 75,
-                "desc": f"{specs['cpu_short']} operando sin estrangulamiento térmico (Thermal Throttling)." if cpu_temp < 80 else "Temperatura elevada cercana al límite de silicio."
-            },
-            {
-                "name": "Gráfica GPU",
-                "value": f"{gpu_temp}°C" if gpu_temp_raw is not None else "N/D (sin sensor)",
-                "status": "Óptima" if gpu_temp < 75 else "Alerta",
-                "optimal": gpu_temp < 75,
-                "desc": f"{specs['gpu_short']} con conmutación dinámica de energía activa."
-            },
-            {
-                "name": "Presión de Memoria RAM",
-                "value": f"{ram_free} GB libres ({ram_pct}% en uso)",
-                "status": "Óptima" if ram_pct < 75 else "Elevada",
-                "optimal": ram_pct < 75,
-                "desc": f"Memoria física instalada de {specs['ram']} disponible."
-            },
-            {
-                "name": "Control Térmico de Firmware",
-                "value": "HP BIOS WMI Activo" if specs["is_hp"] else f"Gobernador Universal ({specs['manufacturer']})",
-                "status": "Activo",
-                "optimal": True,
-                "desc": "Ventiladores y envolvente de potencia sincronizados con la arquitectura de silicio."
-            }
-        ],
-        "recommendations": recs
-    }
-
-
-def select_primary_net_iface(stats: dict, addrs: dict, per_nic_io: dict) -> dict | None:
-    """Elige la interfaz de red activa principal (descartando loopback si hay NIC real)."""
-    if not stats:
-        return None
-    best = None
-    best_score = None
-    for name, st in stats.items():
-        if not getattr(st, "isup", False):
-            continue
-        lname = name.lower()
-        is_loopback = "loopback" in lname or lname == "lo"
-        if is_loopback:
-            continue
-
-        ipv4 = None
-        for addr in addrs.get(name, []):
-            if getattr(addr, "family", None) == socket.AF_INET:
-                ip = getattr(addr, "address", "") or ""
-                if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
-                    ipv4 = ip
-                    break
-
-        io = per_nic_io.get(name)
-        total_bytes = (getattr(io, "bytes_recv", 0) + getattr(io, "bytes_sent", 0)) if io else 0
-        speed = getattr(st, "speed", 0) or 0
-        # Prioriza: tener IPv4 asignada, tráfico acumulado (>0) y velocidad de enlace
-        score = (1 if ipv4 else 0, 1 if total_bytes > 0 else 0, total_bytes, speed)
-        if best_score is None or score > best_score:
-            best_score = score
-            best = {
-                "name": name,
-                "link_mbps": int(speed) if speed > 0 else None,
-                "ipv4": ipv4,
-            }
-    return best
-
-
-# registro de lo que responde la bios de los ventiladores, para diagnosticar modelos sin soporte
 class FanLog:
     MAX_BYTES = 256 * 1024
 
@@ -1360,7 +234,7 @@ class VortexCoreManager:
         self.system_specs = get_system_specs()
         self._low_battery_alerted = set()
 
-        # Lectores de sensores reales (sin valores inventados: None = "N/D" en la interfaz)
+        # lectores de sensores reales (sin valores inventados: none = "n/d" en la interfaz)
         self._counters = hw_sensors.SystemCounters()
         self.ram_modules = None
         threading.Thread(target=self._load_ram_modules, daemon=True).start()
@@ -1643,7 +517,7 @@ class VortexCoreManager:
             devs.append({"name": name, "type": dtype, "percent": percent, "level": level,
                          "plugged": plugged, "icon": dtype, "status": status})
 
-        # 1. Batería interna (laptop) o alimentación directa (sobremesa)
+        # 1. bateria interna (laptop) o alimentacion directa (sobremesa)
         if HAS_PSUTIL:
             try:
                 bat = psutil.sensors_battery()
@@ -1659,8 +533,8 @@ class VortexCoreManager:
             except Exception:
                 pass
 
-        # 2. XInput: mandos Xbox y compatibles (cable, 2.4 GHz o Bluetooth).
-        #    XInput solo entrega un NIVEL (no un %): se muestra tal cual.
+        # 2. xinput: mandos xbox y compatibles (cable, 2.4 ghz o bluetooth).
+        # xinput solo entrega un nivel (no un %): se muestra tal cual.
         xinput_levels = {0: "Vacía", 1: "Baja", 2: "Media", 3: "Llena"}
         for dll in ["xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"]:
             try:
@@ -1695,7 +569,7 @@ class VortexCoreManager:
             except Exception:
                 pass
 
-        # 3. Bluetooth: dispositivos conectados con el % de batería que informa Windows
+        # 3. bluetooth: dispositivos conectados con el % de bateria que informa windows
         bt_battery = {}
         try:
             for bt in hw_sensors.read_bluetooth_devices():
@@ -1726,7 +600,7 @@ class VortexCoreManager:
         except Exception:
             pass
 
-        # 4. WinMM: mandos DirectInput (DualSense, DualShock, Switch, receptores 2.4 GHz)
+        # 4. winmm: mandos directinput (dualsense, dualshock, switch, receptores 2.4 ghz)
         try:
             winmm = ctypes.windll.winmm
             class JOYINFOEX(ctypes.Structure):
@@ -1752,11 +626,11 @@ class VortexCoreManager:
         except Exception:
             pass
 
-        # 5. Periféricos USB (ratón, teclado, auriculares, mandos, receptores 2.4 GHz).
-        #    Detección genérica por la clase de Windows de cada dispositivo; nombre real del dispositivo.
+        # 5. perifericos usb (raton, teclado, auriculares, mandos, receptores 2.4 ghz).
+        # deteccion generica por la clase de windows de cada dispositivo; nombre real del dispositivo.
         try:
             for usb in hw_sensors.read_usb_peripherals():
-                # Un mando ya detectado por XInput/WinMM (con su nivel de batería) no se repite
+                # un mando ya detectado por xinput/winmm (con su nivel de bateria) no se repite
                 if usb["type"] == "gamepad" and any(d["type"] == "gamepad" for d in devs):
                     continue
                 conn = "Inalámbrico 2.4 GHz (receptor USB)" if usb["wireless"] else "Conectado por USB"
@@ -1769,7 +643,7 @@ class VortexCoreManager:
         except Exception:
             pass
 
-        # 6. Auriculares activos como salida de audio (MMDevices): se asocia la batería Bluetooth si existe
+        # 6. auriculares activos como salida de audio (mmdevices): se asocia la bateria bluetooth si existe
         try:
             mm_base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, mm_base, 0, winreg.KEY_READ) as mk:
@@ -1848,7 +722,7 @@ class VortexCoreManager:
         tick = 0
         while self.running:
             try:
-                # 1. RAM Exacta y Almacenamiento
+                # 1. ram exacta y almacenamiento
                 if HAS_PSUTIL:
                     mem = psutil.virtual_memory()
                     total_gb = mem.total / (1024**3)
@@ -1856,7 +730,7 @@ class VortexCoreManager:
                     used_gb = (mem.total - mem.available) / (1024**3)
                     ram_pct = int(((mem.total - mem.available) / mem.total) * 100)
 
-                    # Capacidad instalada real (módulos físicos vía WMI); si aún no está, la visible del sistema
+                    # capacidad instalada real (modulos fisicos via wmi); si aun no esta, la visible del sistema
                     inst_gb = self.ram_modules["installed_gb"] if self.ram_modules else int(round(total_gb))
 
 
@@ -1873,7 +747,7 @@ class VortexCoreManager:
                     self.telemetry["ram_free"] = f"{available_gb:.1f}"
                     self.telemetry["ram_installed"] = inst_gb
 
-                    # Almacenamiento total cada 5s
+                    # almacenamiento total cada 5s
                     if tick % 10 == 0 or self.telemetry.get("disk_total_gb") is None:
                         try:
                             d_tot = 0
@@ -1893,14 +767,14 @@ class VortexCoreManager:
                         except Exception:
                             pass
 
-                    # 2. CPU (uso global y por hilo lógico)
+                    # 2. cpu (uso global y por hilo logico)
                     c_usage = int(psutil.cpu_percent(interval=None))
                     self.telemetry["cpu_usage"] = c_usage
                     per_cpu = psutil.cpu_percent(interval=None, percpu=True)
                     if per_cpu:
                         self.telemetry["cpu_per_core"] = [round(float(v), 1) for v in per_cpu]
 
-                    # 2b. Uso de red en tiempo real cada 1s (tick % 2 == 0)
+                    # 2b. uso de red en tiempo real cada 1s (tick % 2 == 0)
                     if tick % 2 == 0:
                         try:
                             net_io = psutil.net_io_counters(pernic=True)
@@ -1939,7 +813,7 @@ class VortexCoreManager:
                         except Exception:
                             pass
 
-                # 2c. Lectura nativa PawnIO / LibreHardwareMonitor en tiempo real cada 500ms (estilo HWMonitor)
+                # 2c. lectura nativa pawnio / librehardwaremonitor en tiempo real cada 500ms (estilo hwmonitor)
                 try:
                     native = hw_sensors.read_native_cpu_sensors()
                     if native:
@@ -1998,7 +872,7 @@ class VortexCoreManager:
                     threading.Thread(target=self._refresh_core_temps, daemon=True).start()
                 if tick % 4 == 0 and auto_hz is not None:
                     auto_hz.tick()
-                # Contadores de Windows: frecuencia efectiva de CPU (incluye Turbo) y memoria en caché
+                # contadores de windows: frecuencia efectiva de cpu (incluye turbo) y memoria en cache
                 counters = self._counters.read()
                 if counters["cached_bytes"] is not None:
                     self.telemetry["ram_cached"] = f"{counters['cached_bytes'] / (1024**3):.1f}"
@@ -2008,31 +882,31 @@ class VortexCoreManager:
                     live_mhz = int(freq.current) if freq and freq.current > 0 else None
                 self.telemetry["cpu_freq_mhz"] = live_mhz
                 self.telemetry["cpu_freq"] = f"{live_mhz / 1000.0:.2f}" if live_mhz else None
-                # Respaldo universal WDDM GPU (Intel Iris/UHD, AMD Radeon o si falla nvidia-smi)
+                # respaldo universal wddm gpu (intel iris/uhd, amd radeon o si falla nvidia-smi)
                 if not self._has_nvidia_smi:
                     if counters.get("gpu_usage_pct") is not None:
                         self.telemetry["gpu_usage"] = counters["gpu_usage_pct"]
                     if counters.get("gpu_vram_mb") is not None and self.telemetry.get("gpu_vram_mb") is None:
                         self.telemetry["gpu_vram_mb"] = counters["gpu_vram_mb"]
 
-                # 3. GPU NVIDIA en segundo plano (10s si LHM ya lee la GPU, 2s si es respaldo)
+                # 3. gpu nvidia en segundo plano (10s si lhm ya lee la gpu, 2s si es respaldo)
                 gpu_interval = 20 if (time.monotonic() - self._native_gpu_ts) < 12.0 else 4
                 if tick % gpu_interval == 0 and self._has_nvidia_smi and not self._nvidia_busy:
                     self._nvidia_busy = True
                     threading.Thread(target=self._refresh_nvidia_smi, daemon=True).start()
 
-                # Voltaje real del núcleo GPU (si el driver NVIDIA lo expone) cada 8s
+                # voltaje real del nucleo gpu (si el driver nvidia lo expone) cada 8s
                 if tick % 16 == 0 and self._has_nvidia_smi:
                     self.telemetry["gpu_volt_mv"] = hw_sensors.read_nvidia_voltage_mv()
 
-                # 4. Telemetría BIOS HP / Acer / OEM WMI (RPM & respaldo temp) cada 5s (3s en Manual)
+                # 4. telemetria bios hp / acer / oem wmi (rpm & respaldo temp) cada 5s (3s en manual)
                 fan_interval = 6 if self.current_profile == "MANUAL" else 10
                 if tick % fan_interval == 0 and not self._oem_fan_busy:
                     self._oem_fan_busy = True
                     threading.Thread(target=self._refresh_oem_fans, daemon=True).start()
 
 
-                # 5. Cálculo de Diagnóstico e Inteligencia de Hardware (Health Score)
+                # 5. calculo de diagnostico e inteligencia de hardware (health score)
                 c_temp = self.telemetry.get("cpu_temp") or 0
                 g_temp = self.telemetry.get("gpu_temp") or 0
                 r_pct = self.telemetry.get("ram_pct") or 0
@@ -2051,14 +925,14 @@ class VortexCoreManager:
                 self.telemetry["health_score"] = max(45, health)
                 self.telemetry["health_status"] = "ÓPTIMO" if health >= 85 else "MODERADO" if health >= 70 else "ELEVADO"
 
-                # 6. Detección de Dispositivos y Mandos (2.4GHz y Bluetooth) cada 5s
+                # 6. deteccion de dispositivos y mandos (2.4ghz y bluetooth) cada 5s
                 if tick % 10 == 0:
                     devs = self._get_battery_devices()
                     self.telemetry["battery_devices"] = devs
                     self._check_low_battery_alerts(devs)
                     self.telemetry["mic_muted"] = is_default_mic_muted()
 
-                # Si está activo el Laboratorio de Tuning Manual, interpolar la curva de 8 puntos en vivo
+                # si esta activo el laboratorio de tuning manual, interpolar la curva de 8 puntos en vivo
                 manual_cfg = getattr(self, "manual_config", None)
                 if self.current_profile == "MANUAL" and manual_cfg:
                     curve_temps = [30, 49, 57, 62, 70, 80, 90, 100]
@@ -2087,10 +961,10 @@ class VortexCoreManager:
 
                     target_cpu_fan_pct = _interp_curve(c_t, cpu_curve)
                     target_gpu_fan_pct = _interp_curve(g_t, gpu_curve)
-                    # Objetivo de la curva (las RPM mostradas siguen siendo las leídas del BIOS)
+                    # objetivo de la curva (las rpm mostradas siguen siendo las leidas del bios)
                     self.telemetry["fan_target_pct"] = max(target_cpu_fan_pct, target_gpu_fan_pct)
 
-                    # Conmutar turbina física WMI cada 3s si la curva exige >= 75% (o curva manual directa en Acer Nitro)
+                    # conmutar turbina fisica wmi cada 3s si la curva exige >= 75% (o curva manual directa en acer nitro)
                     if tick % 6 == 0:
                         if self.system_specs.get("is_acer", False) and self._acer_wmi_ok:
                             pair = (target_cpu_fan_pct, target_gpu_fan_pct)
@@ -2119,7 +993,7 @@ class VortexCoreManager:
                 self.telemetry["fan_mode"] = self.fan_mode
             except Exception:
                 pass
-            # El contador SIEMPRE avanza (antes, una excepción lo dejaba fijo y el ciclo se repetía fallando)
+            # el contador siempre avanza (antes, una excepcion lo dejaba fijo y el ciclo se repetia fallando)
             tick += 1
             time.sleep(0.5)
 
@@ -2193,8 +1067,8 @@ class VortexCoreManager:
         return True
 
     def set_turbo(self, turbo_val: int) -> bool:
-        # PERFBOOSTMODE de Windows: 0=Desactivado 1=Activado 2=Agresivo 3=Eficiente 4=Eficiente agresivo
-        # (antes cualquier valor distinto de 2 apagaba Turbo Boost, incluido el modo 3 del Laboratorio Manual)
+        # perfboostmode de windows: 0=desactivado 1=activado 2=agresivo 3=eficiente 4=eficiente agresivo
+        # (antes cualquier valor distinto de 2 apagaba turbo boost, incluido el modo 3 del laboratorio manual)
         try:
             turbo_val = int(turbo_val)
         except (TypeError, ValueError):
@@ -2223,7 +1097,7 @@ class VortexCoreManager:
             mem_before = psutil.virtual_memory().available if HAS_PSUTIL else 0
             handle = ctypes.windll.kernel32.GetCurrentProcess()
             ctypes.windll.psapi.EmptyWorkingSet(handle)
-            # También vaciar procesos accesibles
+            # tambien vaciar procesos accesibles
             if HAS_PSUTIL:
                 for proc in psutil.process_iter(['pid', 'name']):
                     try:
@@ -2271,7 +1145,7 @@ class VortexCoreManager:
         self._run_cmd(["powercfg", "/setactive", "SCHEME_CURRENT"])
 
 
-# En modo prueba (tests automáticos) o CLI no se inicia el gestor de hardware real
+# en modo prueba (tests automaticos) o cli no se inicia el gestor de hardware real
 manager = None if (os.environ.get("VORTEXCORE_TEST_MODE") == "1" or _CLI_MODE) else VortexCoreManager()
 # overlay en juego con fps de presentmon
 # aviso de nuevas versiones publicadas en github
@@ -2320,135 +1194,28 @@ def _sanitize_curve(curve, default: list) -> list:
     return [_clamp_int(v, 0, 100, d) for v, d in zip(curve, default)]
 
 
-# Orígenes autorizados para hablar con la API local (la propia ventana de la app)
+# origenes autorizados para hablar con la api local (la propia ventana de la app)
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 ALLOWED_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 MAX_BODY_BYTES = 64 * 1024
 
-APO_BASE_DIR = r"C:\Program Files\EqualizerAPO"
-APO_DOWNLOAD_URL = "https://sourceforge.net/projects/equalizerapo/"
-APO_LATEST_INSTALLER_URL = "https://sourceforge.net/projects/equalizerapo/files/latest/download"
-SENSOR_APP_URLS = {
-    "lhm": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest",
-    "coretemp": "https://www.alcpu.com/CoreTemp/",
-}
-
-
-def _apo_has_configured_device() -> bool:
-    if sys.platform != "win32":
-        return False
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\EqualizerAPO\Child APOs", 0, winreg.KEY_READ) as k:
-            subkeys, _, _ = winreg.QueryInfoKey(k)
-            return subkeys > 0
-    except OSError:
-        return False
-
-
-def _find_apo_selector_exe() -> str | None:
-    for exe_name in ("DeviceSelector.exe", "Configurator.exe"):
-        path = os.path.join(APO_BASE_DIR, exe_name)
-        if os.path.isfile(path):
-            return path
-    return None
-
-
-def get_apo_status() -> dict:
-    """Comprueba si Equalizer APO, su selector de dispositivos y al menos un dispositivo están listos."""
-    config_dir = os.path.join(APO_BASE_DIR, "config")
-    config_txt = os.path.join(config_dir, "config.txt")
-    selector = _find_apo_selector_exe()
-    installed = os.path.isdir(config_dir) or selector is not None
-    return {
-        "installed": installed,
-        "configured": installed and _apo_has_configured_device(),
-        "config_dir": config_dir,
-        "config_exists": os.path.isfile(config_txt),
-        "configurator_exists": selector is not None,
-        "download_url": APO_DOWNLOAD_URL,
-    }
-
-
-def install_equalizer_apo() -> dict:
-    """Descarga e instala Equalizer APO de forma silenciosa en 1 clic."""
-    if sys.platform != "win32":
-        return {"status": "error", "message": "Solo compatible con Windows."}
-    if not is_admin():
-        return {"status": "error", "needs_admin": True, "message": "Ejecuta VortexCore como Administrador para instalar Equalizer APO."}
-    import tempfile
-    import urllib.request
-    installer_path = os.path.join(tempfile.gettempdir(), "EqualizerAPO-Setup.exe")
-    try:
-        req = urllib.request.Request(
-            APO_LATEST_INSTALLER_URL,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-        )
-        with urllib.request.urlopen(req, timeout=45) as resp, open(installer_path, "wb") as out:
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                out.write(chunk)
-        with open(installer_path, "rb") as chk:
-            if chk.read(2) != b"MZ":
-                return {"status": "error", "message": "La descarga desde SourceForge no devolvió un instalador válido."}
-        r = subprocess.run([installer_path, "/S"], timeout=90, creationflags=CREATE_NO_WINDOW)
-        if r.returncode != 0:
-            return {"status": "error", "message": f"El instalador falló con código {r.returncode}."}
-        st = get_apo_status()
-        if not st["installed"]:
-            return {"status": "error", "message": "La instalación terminó pero Equalizer APO no aparece en Archivos de programa."}
-        return {"status": "ok", **st}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
-    finally:
-        try:
-            if os.path.isfile(installer_path):
-                os.remove(installer_path)
-        except OSError:
-            pass
-
-
-def get_top_memory_processes(limit: int = 8) -> list[dict]:
-    """Devuelve los procesos activos con mayor consumo real de RAM (RSS en MB)."""
-    procs = []
-    if HAS_PSUTIL:
-        for p in psutil.process_iter(["pid", "name", "memory_info"]):
-            try:
-                mi = p.info.get("memory_info")
-                if not mi:
-                    continue
-                rss = mi.rss / (1024 ** 2)
-                if rss > 10:
-                    mb = round(rss, 1)
-                    procs.append({
-                        "pid": p.info.get("pid"),
-                        "name": p.info.get("name") or "Proceso",
-                        "mem_mb": mb,
-                        "memory_mb": mb,
-                    })
-            except Exception:
-                pass
-        procs.sort(key=lambda x: x["memory_mb"], reverse=True)
-    return procs[:limit]
-
 
 class VortexHttpHandler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    # El servidor corre como Administrador: solo la interfaz propia puede usar la API.
-    # Cualquier página web abierta en el navegador podría, si no, mandar peticiones a
-    # 127.0.0.1:8765 (cambiar límites de GPU, desinstalar apps, tocar el registro...).
+    # el servidor corre como administrador: solo la interfaz propia puede usar la api.
+    # cualquier pagina web abierta en el navegador podria, si no, mandar peticiones a
+    # 127.0.0.1:8765 (cambiar limites de gpu, desinstalar apps, tocar el registro...).
 
     def __init__(self, *args, **kwargs):
         directory = os.path.join(get_app_dir(), "vortex-hub")
         super().__init__(*args, directory=directory, **kwargs)
 
     def _is_request_allowed(self) -> bool:
-        # Anti DNS-rebinding: el Host debe ser exactamente nuestro loopback
+        # anti dns-rebinding: el host debe ser exactamente nuestro loopback
         host = (self.headers.get("Host") or "").strip().lower()
         if host not in ALLOWED_HOSTS:
             return False
-        # Anti CSRF: los navegadores envían Origin en peticiones entre sitios
+        # anti csrf: los navegadores envian origin en peticiones entre sitios
         origin = self.headers.get("Origin")
         if origin is not None and origin.lower() not in ALLOWED_ORIGINS:
             return False
@@ -2461,13 +1228,13 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
         self._send_json({"status": "error", "message": message}, code=code)
 
     def do_OPTIONS(self):
-        # No se ofrece CORS a terceros: cualquier preflight se rechaza
+        # no se ofrece cors a terceros: cualquier preflight se rechaza
         self._reject(403)
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        # No guardar en caché: tras actualizar la app, la ventana nunca debe mostrar CSS/JS antiguos
+        # no guardar en cache: tras actualizar la app, la ventana nunca debe mostrar css/js antiguos
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
@@ -2599,7 +1366,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             manager.set_profile(prof)
             self._send_json({"status": "ok", "profile": prof})
         elif self.path == "/api/manual_mode":
-            # Todos los valores se acotan a rangos seguros antes de tocar el hardware
+            # todos los valores se acotan a rangos seguros antes de tocar el hardware
             default_curve = [10, 16, 23, 29, 34, 39, 55, 67]
             spl = _clamp_int(data.get("spl"), 15, 65, 35)
             sppt = _clamp_int(data.get("sppt"), 15, 90, 45)
@@ -2622,11 +1389,11 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 "gpu_fan_curve": gpu_fan_curve
             }
 
-            # 1. CPU: Mapear SPL (15W..65W) a límite de procesador en Windows (PROCTHROTTLEMAX)
+            # 1. cpu: mapear spl (15w..65w) a limite de procesador en windows (procthrottlemax)
             cpu_pct = min(100, max(55, int(50 + ((spl - 15) / 50.0) * 50)))
             manager.set_cpu_limit(cpu_pct)
 
-            # 2. CPU: Mapear SPPT/FPPT a modo Turbo Boost (0=Off <42W, 3=Eficiente 42..64W, 2=Agresivo >=65W)
+            # 2. cpu: mapear sppt/fppt a modo turbo boost (0=off <42w, 3=eficiente 42..64w, 2=agresivo >=65w)
             if fppt < 42:
                 manager.set_turbo(0)
                 manager.set_scheme("saver")
@@ -2637,8 +1404,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 manager.set_turbo(2)
                 manager.set_scheme("high")
 
-            # 3. GPU NVIDIA: Aplicar límite TGP (Watts) y Thermal Target (°C) mediante nvidia-smi
-            #    (el driver además rechaza valores fuera del rango que admite la tarjeta)
+            # 3. gpu nvidia: aplicar limite tgp (watts) y thermal target (°c) mediante nvidia-smi
+            # (el driver ademas rechaza valores fuera del rango que admite la tarjeta)
             try:
                 subprocess.Popen(
                     ["nvidia-smi", "-pl", str(gpu_tgp)],
@@ -2653,7 +1420,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             except Exception:
                 pass
 
-            # 4. Ventiladores: Evaluar curva de 8 puntos de inmediato
+            # 4. ventiladores: evaluar curva de 8 puntos de inmediato
             c_temp = manager.telemetry.get("cpu_temp") or 0
             if isinstance(fan_curve, list) and len(fan_curve) >= 6:
                 high_curve = any(int(v) >= 75 for v in fan_curve[4:]) and c_temp >= 60
@@ -2720,7 +1487,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             res = manager.clean_ram()
             self._send_json({"status": "ok", "cleaned": res})
         elif self.path == "/api/hardware_apply_optimizations":
-            # Aplica exactamente las recomendaciones que muestra el diagnóstico (sin cambios ocultos)
+            # aplica exactamente las recomendaciones que muestra el diagnostico (sin cambios ocultos)
             actions = {r["action"] for r in diagnose_hardware_health(manager)["recommendations"]}
             done = []
             if "clean_ram" in actions:
@@ -2740,7 +1507,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             enable = bool(data.get("enabled", True))
             if not name or len(name) > 260 or any(c in name for c in "\\\r\n\x00"):
                 return self._reject(400, "Nombre de aplicación inválido")
-            # Solo se pueden conmutar entradas que realmente existen en el inicio de Windows
+            # solo se pueden conmutar entradas que realmente existen en el inicio de windows
             if name not in {a.get("name") for a in get_startup_apps()}:
                 return self._reject(404, "La aplicación no está en el inicio de Windows")
             ok = toggle_startup_app(name, scope, enable)
@@ -2876,7 +1643,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 raw_bands = [0] * 10
             bands = [round(_clamp_float(b, -20.0, 20.0, 0.0), 1) for b in raw_bands[:10]]
             bands += [0.0] * (10 - len(bands))
-            # El preset se escribe en config.txt de Equalizer APO: solo caracteres seguros (sin saltos de línea)
+            # el preset se escribe en config.txt de equalizer apo: solo caracteres seguros (sin saltos de linea)
             preset = "".join(c for c in str(data.get("preset", "custom")) if c.isalnum() or c in " -_")[:40] or "custom"
             eq_payload = {"enabled": enabled, "bands": bands, "preset": preset}
             written = _write_apo_config(eq_saved=eq_payload)
@@ -3041,260 +1808,6 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
         pass
 
 
-_launch_lock = threading.Lock()
-_last_launch_time = 0.0
-_window_hicons = None
-
-
-def _find_suite_window_hwnd():
-    """Localiza el HWND de la ventana nativa de VortexCore Hub (descartando pestañas del navegador)."""
-    try:
-        user32 = ctypes.windll.user32
-        found_hwnd = None
-
-        def enum_proc(hwnd, lparam):
-            nonlocal found_hwnd
-            if not user32.IsWindow(hwnd):
-                return True
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length > 0:
-                buff = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buff, length + 1)
-                val_low = buff.value.lower()
-                is_suite_title = (val_low == "vortexcore hub" or "vortexcore hub // clean hardware suite" in val_low) or (
-                    "clean hardware suite" in val_low and "vortexcore" in val_low
-                )
-                is_excluded = any(bad in val_low for bad in (
-                    "github", "release ", "faundezz21", "tray", "vch_", "setup", "instalador", "downloads", "descargas"
-                ))
-                if is_suite_title and not is_excluded:
-                    rect = wintypes.RECT()
-                    user32.GetWindowRect(hwnd, ctypes.byref(rect))
-                    w = rect.right - rect.left
-                    h = rect.bottom - rect.top
-                    if user32.IsIconic(hwnd) or (w > 200 and h > 200):
-                        found_hwnd = hwnd
-                        return False
-            return True
-
-        EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
-        user32.EnumWindows(EnumWindowsProc(enum_proc), 0)
-        return found_hwnd
-    except Exception:
-        return None
-
-
-def apply_window_icon(hwnd):
-    """Fuerza el icono oficial (vortex_icon.ico) en la barra de título y barra de tareas de la ventana."""
-    global _window_hicons
-    if not hwnd:
-        return
-    try:
-        icon_path = os.path.abspath(os.path.join(get_app_dir(), "vortex_icon.ico"))
-        if not os.path.isfile(icon_path):
-            return
-        user32 = ctypes.windll.user32
-        user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
-        user32.LoadImageW.restype = wintypes.HANDLE
-        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-        user32.SendMessageW.restype = ctypes.c_longlong
-
-        if _window_hicons is None:
-            sm_cx = user32.GetSystemMetrics(49) or 16
-            sm_cy = user32.GetSystemMetrics(50) or 16
-            lg_cx = user32.GetSystemMetrics(11) or 32
-            lg_cy = user32.GetSystemMetrics(12) or 32
-            h_sm = user32.LoadImageW(0, icon_path, 1, sm_cx, sm_cy, 0x00000010)
-            h_lg = user32.LoadImageW(0, icon_path, 1, lg_cx, lg_cy, 0x00000010)
-            _window_hicons = (h_sm, h_lg)
-
-        h_sm, h_lg = _window_hicons
-        WM_SETICON = 0x0080
-        if h_sm:
-            user32.SendMessageW(hwnd, WM_SETICON, 0, int(h_sm))
-        if h_lg:
-            user32.SendMessageW(hwnd, WM_SETICON, 1, int(h_lg))
-    except Exception:
-        pass
-
-
-def _refresh_edge_icon_cache(user_data: str):
-    """Invalida la caché de favicons de Edge si cambió la versión o el icono."""
-    try:
-        icon_path = os.path.abspath(os.path.join(get_app_dir(), "vortex_icon.ico"))
-        icon_sig = f"{APP_VERSION}:{os.path.getsize(icon_path) if os.path.isfile(icon_path) else 0}"
-        marker = os.path.join(user_data, ".icon_sig")
-        prev = ""
-        if os.path.isfile(marker):
-            with open(marker, encoding="utf-8", errors="ignore") as f:
-                prev = f.read().strip()
-        if prev != icon_sig:
-            default_dir = os.path.join(user_data, "Default")
-            for fname in ("Favicons", "Favicons-journal"):
-                fpath = os.path.join(default_dir, fname)
-                if os.path.isfile(fpath):
-                    try:
-                        os.remove(fpath)
-                    except Exception:
-                        pass
-            with open(marker, "w", encoding="utf-8") as f:
-                f.write(icon_sig)
-    except Exception:
-        pass
-
-
-def focus_existing_window() -> bool:
-    """Busca la ventana gráfica de VortexCore Hub en Windows y la trae al frente."""
-    try:
-        user32 = ctypes.windll.user32
-        kernel32 = ctypes.windll.kernel32
-        found_hwnd = _find_suite_window_hwnd()
-
-        if found_hwnd:
-            apply_window_icon(found_hwnd)
-            # Si estaba oculta o minimizada, mostrar y restaurar
-            if not user32.IsWindowVisible(found_hwnd):
-                user32.ShowWindow(found_hwnd, 5)  # SW_SHOW
-            if user32.IsIconic(found_hwnd):
-                user32.ShowWindow(found_hwnd, 9)  # SW_RESTORE
-            else:
-                user32.ShowWindow(found_hwnd, 5)  # SW_SHOW
-
-            # Forzar foco al frente (Foreground) superando restricciones de foco en Windows
-            fore_hwnd = user32.GetForegroundWindow()
-            if fore_hwnd != found_hwnd:
-                fore_thread = user32.GetWindowThreadProcessId(fore_hwnd, None)
-                cur_thread = kernel32.GetCurrentThreadId()
-                if fore_thread != cur_thread:
-                    user32.AttachThreadInput(cur_thread, fore_thread, True)
-                    user32.BringWindowToTop(found_hwnd)
-                    user32.SetForegroundWindow(found_hwnd)
-                    user32.AttachThreadInput(cur_thread, fore_thread, False)
-                else:
-                    user32.BringWindowToTop(found_hwnd)
-                    user32.SetForegroundWindow(found_hwnd)
-            else:
-                user32.BringWindowToTop(found_hwnd)
-                user32.SetForegroundWindow(found_hwnd)
-            return True
-    except Exception:
-        pass
-    return False
-
-
-def launch_native_window():
-    if focus_existing_window():
-        return
-
-    edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ]
-    edge_exe = next((p for p in edge_paths if os.path.isfile(p)), "msedge.exe")
-    # La versión + mtime en la URL obligan a Edge a pedir siempre la interfaz nueva
-    try:
-        _build_tag = int(os.path.getmtime(os.path.join(get_app_dir(), "vortex-hub", "app.js")))
-    except Exception:
-        _build_tag = int(time.time())
-    url = f"http://127.0.0.1:{PORT}/?v={APP_VERSION}&b={_build_tag}"
-    user_data = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "Profile")
-    os.makedirs(user_data, exist_ok=True)
-    _refresh_edge_icon_cache(user_data)
-
-    args = [
-        edge_exe,
-        f"--app={url}",
-        f"--user-data-dir={user_data}",
-        "--disk-cache-size=1",
-        "--new-window",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--window-size=1260,820",
-        "--disable-extensions",
-        "--disable-background-networking"
-    ]
-    subprocess.Popen(args)
-
-    def _apply_icon_when_ready():
-        for _ in range(28):
-            time.sleep(0.25)
-            hwnd = _find_suite_window_hwnd()
-            if hwnd:
-                apply_window_icon(hwnd)
-                break
-
-    threading.Thread(target=_apply_icon_when_ready, daemon=True).start()
-
-
-# ejecuta el instalador verificado en un proceso aparte y cierra la app para que pueda reemplazarse
-def launch_update_installer(setup_path: str):
-    q = lambda v: str(v).replace("'", "''")
-    app_exe = sys.executable
-    ps = (
-        f"Wait-Process -Id {os.getpid()} -Timeout 30 -ErrorAction SilentlyContinue; "
-        f"Start-Process -FilePath '{q(setup_path)}' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Verb RunAs -Wait; "
-        f"Start-Process -FilePath '{q(app_exe)}' -WorkingDirectory '{q(os.path.dirname(app_exe))}'"
-    )
-    cmd = ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps]
-    flags = 0x00000008 | 0x00000200 | CREATE_NO_WINDOW  # detached, nuevo grupo y sin ventana
-    try:
-        # sale del job de la tarea programada para no morir cuando la app se cierre
-        subprocess.Popen(cmd, creationflags=flags | 0x01000000, close_fds=True)
-    except OSError:
-        # si el job no permite salir, wmi crea el proceso fuera de el
-        line = subprocess.list2cmdline(cmd).replace("'", "''")
-        subprocess.run(["powershell", "-NoProfile", "-Command",
-                        f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{line}'}} | % {{ if ($_.ReturnValue) {{ exit 1 }} }}"],
-                       creationflags=CREATE_NO_WINDOW, capture_output=True, timeout=30, check=True)
-    threading.Timer(1.5, lambda: os._exit(0)).start()
-
-
-def launch_or_focus_window():
-    """
-    Garantiza una ÚNICA ventana abierta. Si el usuario hace doble clic o
-    múltiples clics seguidos, solo se restaura o enfoca la ventana existente,
-    impidiendo la apertura de procesos duplicados.
-    """
-    global _last_launch_time
-    with _launch_lock:
-        # 1. Si la ventana ya existe, enfocarla de inmediato
-        if focus_existing_window():
-            return
-
-        now = time.time()
-        # 2. Si se solicitó abrir hace menos de 2.2 segundos, esperar a que aparezca la ventana en vez de lanzar otra
-        if now - _last_launch_time < 2.2:
-            for _ in range(6):
-                time.sleep(0.25)
-                if focus_existing_window():
-                    return
-            return
-
-        _last_launch_time = now
-        launch_native_window()
-
-
-def check_and_focus_existing_instance():
-    """
-    Si VortexCore Hub ya se encuentra abierto, envía una petición local
-    para enfocar la ventana existente y termina el nuevo proceso de inmediato.
-    """
-    import urllib.request
-    try:
-        req = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/focus_window", data=b"{}", method="POST",
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=1.2) as resp:
-            if resp.status == 200:
-                print("VortexCore Hub ya está activo. Enfocando ventana existente...")
-                sys.exit(0)
-    except Exception:
-        pass
-
-
-def sync_saved_audio_eq_to_apo() -> None:
-    """Si Equalizer APO está instalado, sincroniza al arrancar la última curva EQ y el boost del micrófono."""
-    _write_apo_config()
-
 
 if __name__ == "__main__":
     if "--set-autostart" in sys.argv:
@@ -3310,10 +1823,10 @@ if __name__ == "__main__":
             dualsense_bridge.install_vigembus()
         sys.exit(0)
 
-    # 1. Guardia de Instancia Única (evita abrir ventanas duplicadas)
+    # 1. guardia de instancia unica (evita abrir ventanas duplicadas)
     check_and_focus_existing_instance()
 
-    # 2. Asignar Identidad Nativa en Barra de Tareas de Windows (AppUserModelID)
+    # 2. asignar identidad nativa en barra de tareas de windows (appusermodelid)
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Faundezz21.VortexCoreHub.Suite.7.8")
     except Exception:
@@ -3322,14 +1835,14 @@ if __name__ == "__main__":
     if not is_admin():
         request_admin_elevation()
 
-    # Servidor multihilo: una petición lenta (debloat, apps de inicio) ya no congela la telemetría
+    # servidor multihilo: una peticion lenta (debloat, apps de inicio) ya no congela la telemetria
     ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer.request_queue_size = 64
     ThreadingHTTPServer.allow_reuse_address = False  # en Windows permitiría dos instancias en el mismo puerto
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), VortexHttpHandler)
     except OSError:
-        # Puerto ocupado: probablemente otra instancia arrancando; intentar enfocarla y salir
+        # puerto ocupado: probablemente otra instancia arrancando; intentar enfocarla y salir
         check_and_focus_existing_instance()
         try:
             ctypes.windll.user32.MessageBoxW(
@@ -3341,7 +1854,7 @@ if __name__ == "__main__":
         sys.exit(1)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    # Migrar auto-inicio de versiones anteriores (Run / carpeta Inicio) a tarea programada
+    # migrar auto-inicio de versiones anteriores (run / carpeta inicio) a tarea programada
     if is_admin():
         threading.Thread(target=migrate_legacy_autostart, daemon=True).start()
 
@@ -3350,7 +1863,7 @@ if __name__ == "__main__":
     print(f"  Local Host: http://127.0.0.1:{PORT}")
     print("=====================================================")
 
-    # Flyout estilo EarTrumpet al hacer un clic izquierdo en el icono de la bandeja
+    # flyout estilo eartrumpet al hacer un clic izquierdo en el icono de la bandeja
     from audio_flyout import AudioFlyout
     audio_flyout = AudioFlyout(
         get_data_cb=get_flyout_data,
@@ -3392,7 +1905,7 @@ if __name__ == "__main__":
             except Exception:
                 pass
 
-    # Iniciar icono en la bandeja del sistema (System Tray junto al reloj)
+    # iniciar icono en la bandeja del sistema (system tray junto al reloj)
     manager._overlay_ref = overlay
     manager._gamemode_ref = gamemode
     tray = SystemTrayApp(
@@ -3412,7 +1925,7 @@ if __name__ == "__main__":
     gamemode.start()
     ds_bridge.start()
 
-    # Si se inicia automáticamente con Windows (--minimized o --tray), no abre la ventana
+    # si se inicia automaticamente con windows (--minimized o --tray), no abre la ventana
     is_minimized = any(arg in sys.argv for arg in ["--minimized", "--tray", "-m"])
     if not is_minimized:
         launch_or_focus_window()

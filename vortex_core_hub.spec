@@ -47,13 +47,14 @@ hub_files = [
     for f in os.listdir(hub_dir)
     if os.path.isfile(os.path.join(hub_dir, f))
 ]
-hub_assets_dir = os.path.join(hub_dir, 'assets')
-if os.path.isdir(hub_assets_dir):
-    hub_files += [
-        (os.path.join(hub_assets_dir, f), os.path.join('vortex-hub', 'assets'))
-        for f in os.listdir(hub_assets_dir)
-        if os.path.isfile(os.path.join(hub_assets_dir, f))
-    ]
+for _sub in ('assets', 'css', 'js'):
+    _sub_dir = os.path.join(hub_dir, _sub)
+    if os.path.isdir(_sub_dir):
+        hub_files += [
+            (os.path.join(_sub_dir, f), os.path.join('vortex-hub', _sub))
+            for f in os.listdir(_sub_dir)
+            if os.path.isfile(os.path.join(_sub_dir, f))
+        ]
 
 added_datas = hub_files + [
     (os.path.join(project_dir, 'hp_fan_controller.ps1'), '.'),
