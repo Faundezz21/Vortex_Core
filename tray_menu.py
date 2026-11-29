@@ -137,7 +137,7 @@ def _argb(a: int, r: int, g: int, b: int) -> int:
     return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
 
 
-# Paleta PlayStation 5 Console Glass (Indigo-Obsidian + Píldoras Blancas #FFFFFF)
+# Paleta PlayStation 5 Console Glass con soporte dinámico del Color de Acento elegido en Ajustes
 COL_BG = _rgb(13, 18, 32)          # #0d1220
 COL_TEXT = _rgb(244, 246, 251)     # #f4f6fb
 COL_DARK_TEXT = _rgb(11, 13, 20)   # #0b0d14 (texto sobre píldora blanca PS5)
@@ -157,13 +157,38 @@ ARGB_PILL_WHITE = _argb(255, 255, 255, 255)
 ARGB_PILL_HOVER = _argb(255, 40, 50, 78)
 ARGB_BTN = _argb(255, 28, 37, 59)
 ARGB_BTN_HOVER = _argb(255, 42, 54, 84)
-ARGB_PS_BLUE = _argb(255, 31, 111, 224)    # #1f6fe0 (switch PS5 activo)
+ARGB_PS_BLUE = _argb(255, 31, 111, 224)    # #1f6fe0 (switch PS5 por defecto)
 ARGB_SW_OFF = _argb(255, 44, 54, 80)
 ARGB_GREEN = _argb(255, 74, 222, 128)
 ARGB_RED_BG = _argb(255, 48, 24, 38)
 ARGB_RED_HOV = _argb(255, 72, 28, 46)
 ARGB_RED_BD = _argb(255, 150, 52, 74)
 ARGB_OUTER_BORDER = _argb(255, 52, 66, 102)
+
+_ACCENT_RGB = {
+    "cyan": (34, 211, 238),
+    "omen": (244, 63, 94),
+    "violet": (168, 85, 247),
+    "emerald": (16, 185, 129),
+    "minimal": (226, 232, 240),
+}
+
+
+def _load_accent_palette() -> dict:
+    key = "cyan"
+    try:
+        p = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "accent.json")
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as f:
+                key = str((json.load(f) or {}).get("accent") or "cyan").lower()
+    except Exception:
+        pass
+    r, g, b = _ACCENT_RGB.get(key, _ACCENT_RGB["cyan"])
+    return {
+        "col": _rgb(r, g, b),
+        "argb": _argb(255, r, g, b),
+        "border": _argb(220, r, g, b),
+    }
 
 _gdip_token = ctypes.c_ulonglong(0)
 
@@ -380,6 +405,10 @@ class TrayPopupMenu:
         gdi32.DeleteObject(br)
 
         self._hit_regions = []
+        pal = _load_accent_palette()
+        col_acc = pal["col"]
+        argb_acc = pal["argb"]
+        argb_acc_bd = pal["border"]
         pad = s(14)
         cw = w - pad * 2
         y = s(14)
@@ -489,15 +518,15 @@ class TrayPopupMenu:
             row_idx = len(self._hit_regions)
             row_hov = (row_idx == self._hover_idx) and att and not is_prim
             row_bg = ARGB_MON_ROW_HOV if row_hov else (ARGB_MON_ROW if att else ARGB_SEG_BG)
-            row_bd = _argb(255, 255, 255, 255) if is_prim else ARGB_CARD_BORDER
-            self._gp_round_rect(gp, in_pad, row_y1, in_pad + in_w, row_y2, s(10), row_bg, row_bd, 1.4 if is_prim else 1.0)
+            row_bd = argb_acc_bd if is_prim else ARGB_CARD_BORDER
+            self._gp_round_rect(gp, in_pad, row_y1, in_pad + in_w, row_y2, s(10), row_bg, row_bd, 1.5 if is_prim else 1.0)
 
             if att:
                 badge = "★ PRINCIPAL" if is_prim else "☆ HACER 1ª"
                 title_txt = f"{idx} · {m_lbl}"
                 sub_txt = f"{d.get('width', 1920)} × {d.get('height', 1080)}  ·  {d.get('current_hz', 60)} Hz   ({badge})"
                 self._draw_text(hdc, title_txt, in_pad + s(10), row_y1 + s(3), in_pad + in_w - s(94), row_y1 + s(22), COL_TEXT, f_item)
-                self._draw_text(hdc, sub_txt, in_pad + s(10), row_y1 + s(21), in_pad + in_w - s(94), row_y2 - s(3), COL_BLUE if is_prim else COL_SUB, f_sub)
+                self._draw_text(hdc, sub_txt, in_pad + s(10), row_y1 + s(21), in_pad + in_w - s(94), row_y2 - s(3), col_acc if is_prim else COL_SUB, f_sub)
                 if not is_prim:
                     self._hit_regions.append({"rect": (in_pad, row_y1, in_pad + in_w - s(92), row_y2), "action": "set_primary_display", "payload": d.get("id")})
             else:
@@ -538,7 +567,7 @@ class TrayPopupMenu:
                 self._gp_round_rect(gp, pad + s(6), ry, pad + cw - s(6), ry + s(33), s(8), ARGB_MON_ROW_HOV)
             self._draw_text(hdc, label, pad + s(14), ry, pad + cw - s(60), ry + s(33), COL_TEXT, f_item)
             sw_x1, sw_y1, sw_x2, sw_y2 = pad + cw - s(50), ry + s(6), pad + cw - s(14), ry + s(27)
-            self._gp_round_rect(gp, sw_x1, sw_y1, sw_x2, sw_y2, s(10.5), ARGB_PS_BLUE if toggle else ARGB_SW_OFF)
+            self._gp_round_rect(gp, sw_x1, sw_y1, sw_x2, sw_y2, s(10.5), argb_acc if toggle else ARGB_SW_OFF)
             dot_d = s(15)
             dot_x = (sw_x2 - dot_d - s(3)) if toggle else (sw_x1 + s(3))
             dot_y = sw_y1 + s(3)

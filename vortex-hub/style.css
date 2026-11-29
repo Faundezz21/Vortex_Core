@@ -9096,6 +9096,8 @@ body[data-accent] .clean-btn.primary:hover {
 }
 
 #gamepad-studio-modal .p {
+  --ac: var(--thermal-accent, #1f6fe0);
+  --ac2: var(--thermal-glow, #1f6fe044);
   position: relative;
   width: min(1320px, 96vw);
   height: min(800px, 92vh);
