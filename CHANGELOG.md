@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.5
+
+### Arquitectura modularizada (Backend y Frontend)
+- **Backend dividido en módulos especializados:** se extrajeron de `vortex_engine.py` los módulos `audio_eq_engine.py` (mezclador CoreAudio por aplicación y Equalizer APO), `system_maintenance.py` (lectura SMBIOS, gestor de arranque, limpieza de disco/shaders, debloat y diagnóstico de salud) y `window_launcher.py` (gestión de ventana nativa Edge WebView, iconos Win32 e instalador de actualizaciones).
+- **Frontend modularizado en `vortex-hub/js/` y `vortex-hub/css/`:** separación limpia en `gamepad-studio.js`, `audio-suite.js`, `system-tabs.js`, `display-manual.js`, `base-layout.css` y `tabs-and-cards.css`, manteniendo `app.js` y `style.css` como núcleo principal.
+
 ## 7.13.4
 
 ### Pantalla, reconexión inteligente y gestión rápida desde la bandeja
