@@ -6735,8 +6735,8 @@ a.signature:focus-visible { outline: 2px solid var(--accent-cyan); outline-offse
 .audio-preset-card:hover,
 .preset-card:hover,
 .ac-mode-item:hover {
-  transform: translateY(-2px) !important;
-  border-color: rgba(0, 240, 255, 0.28) !important;
+  transform: translateY(-1px) !important;
+  border-color: var(--border-focus, rgba(0, 240, 255, 0.28)) !important;
 }
 
 button,
@@ -8676,6 +8676,7 @@ body[data-accent="omen"].thermal-hot {
   --thermal-secondary: #e11d48;
   --thermal-glow: rgba(244, 63, 94, 0.28);
   --thermal-soft: rgba(244, 63, 94, 0.12);
+  --accent-soft: rgba(244, 63, 94, 0.12);
   --border-focus: rgba(244, 63, 94, 0.55);
   --accent-cyan: var(--thermal-accent);
   --accent-amber: var(--thermal-accent);
@@ -8689,6 +8690,7 @@ body[data-accent="violet"].thermal-hot {
   --thermal-secondary: #8b5cf6;
   --thermal-glow: rgba(168, 85, 247, 0.28);
   --thermal-soft: rgba(168, 85, 247, 0.12);
+  --accent-soft: rgba(168, 85, 247, 0.12);
   --border-focus: rgba(168, 85, 247, 0.55);
   --accent-cyan: var(--thermal-accent);
   --accent-amber: var(--thermal-accent);
@@ -8702,6 +8704,7 @@ body[data-accent="emerald"].thermal-hot {
   --thermal-secondary: #059669;
   --thermal-glow: rgba(16, 185, 129, 0.26);
   --thermal-soft: rgba(16, 185, 129, 0.11);
+  --accent-soft: rgba(16, 185, 129, 0.11);
   --border-focus: rgba(16, 185, 129, 0.55);
   --accent-cyan: var(--thermal-accent);
   --accent-amber: var(--thermal-accent);
@@ -8715,6 +8718,7 @@ body[data-accent="minimal"].thermal-hot {
   --thermal-secondary: #94a3b8;
   --thermal-glow: rgba(226, 232, 240, 0.20);
   --thermal-soft: rgba(226, 232, 240, 0.08);
+  --accent-soft: rgba(226, 232, 240, 0.08);
   --border-focus: rgba(226, 232, 240, 0.45);
   --accent-cyan: var(--thermal-accent);
   --accent-amber: var(--thermal-accent);
@@ -10131,6 +10135,148 @@ body,
   background: rgba(255, 255, 255, 0.15) !important;
   box-shadow: inset 0 0 0 2px #ffffff, 0 0 22px rgba(255, 255, 255, 0.22) !important;
   outline: none !important;
+}
+
+/* ============================================================================
+   PERIFÉRICOS BENTO CARD — ALINEACIÓN SIMÉTRICA Y RESPONSIVE ADAPTATIVO
+   ============================================================================ */
+.bento-devices .ac-section-header {
+  margin-bottom: 4px !important;
+  padding: 0 2px;
+}
+
+.bento-devices .ac-devices-box {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px !important;
+  margin: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+.bento-devices .ac-devices-list {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  align-content: start;
+}
+
+.bento-devices .dev-card-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding: 10px 14px !important;
+  margin: 0 !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.042) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 18px rgba(0, 0, 0, 0.22) !important;
+}
+
+.bento-devices .dev-card-item:hover {
+  background: rgba(255, 255, 255, 0.072) !important;
+  border-color: var(--border-focus, rgba(255, 255, 255, 0.22)) !important;
+  transform: translateY(-1px) !important;
+}
+
+.bento-devices .dev-card-item .dev-icon {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  border-radius: 10px !important;
+  background: var(--accent-soft, var(--thermal-soft, rgba(31, 111, 224, 0.14))) !important;
+  color: var(--accent-cyan) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.bento-devices .dev-card-item .dev-info {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+
+.bento-devices .dev-card-item .dev-name {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  color: var(--text-primary) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: block !important;
+}
+
+.bento-devices .dev-card-item .dev-status {
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  color: var(--text-tertiary) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: block !important;
+}
+
+.bento-devices .dev-card-item .dev-battery-box {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-width: 42px !important;
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
+}
+
+.bento-devices .dev-card-item .dev-cfg-btn {
+  margin-right: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+@media (max-width: 1120px) {
+  .bento-devices {
+    contain: none !important;
+    max-height: none !important;
+  }
+  .bento-devices .ac-devices-box {
+    flex: none !important;
+    overflow: visible !important;
+  }
+  .bento-devices .ac-devices-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)) !important;
+    gap: 10px !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .bento-devices .ac-devices-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .bento-devices .dev-card-item {
+    padding: 9px 12px !important;
+    gap: 10px !important;
+  }
+  .bento-devices .dev-card-item .dev-icon {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+  }
 }
 
 
