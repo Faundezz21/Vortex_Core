@@ -117,7 +117,10 @@ def load_config() -> dict:
                         h = int(mv.get("height") or 0)
                         hz = int(mv.get("hz") or 0)
                         if w >= 800 and h >= 600 and hz >= 24:
-                            clean_mons[str(mk)] = {"width": w, "height": h, "hz": hz}
+                            entry = {"width": w, "height": h, "hz": hz}
+                            if isinstance(mv.get("gdi_device"), str) and mv["gdi_device"].startswith("\\\\.\\DISPLAY"):
+                                entry["gdi_device"] = mv["gdi_device"]
+                            clean_mons[str(mk)] = entry
                 cfg["monitors"] = clean_mons
     except (OSError, ValueError, TypeError):
         pass
@@ -158,14 +161,18 @@ def _monitor_keys(device_name: str | None, monitor_name: str | None = None) -> l
 
 
 def save_monitor_preference(device_name: str | None, width: int, height: int, hz: int, monitor_name: str | None = None) -> None:
-    """Guarda la resolución y Hz preferidos del usuario para este monitor."""
+    """Guarda la resolución, Hz y dispositivo GDI preferidos del usuario para este monitor."""
     if width < 800 or height < 600 or hz < 24:
         return
     cfg = load_config()
     mons = dict(cfg.get("monitors") or {})
     pref = {"width": int(width), "height": int(height), "hz": int(hz)}
+    if device_name and str(device_name).startswith("\\\\.\\DISPLAY"):
+        pref["gdi_device"] = str(device_name)
     for k in _monitor_keys(device_name, monitor_name):
-        mons[k] = pref
+        old = mons.get(k) or {}
+        merged_pref = {**old, **pref}
+        mons[k] = merged_pref
     cfg["monitors"] = mons
     save_config(cfg)
 
@@ -600,6 +607,22 @@ def restore_saved_monitor_modes() -> None:
                 user32.ChangeDisplaySettingsExW(did, ctypes.byref(cur), None, CDS_UPDATEREGISTRY, None)
 
 
+def _schedule_mode_restores(other_disconnected_names: set[str] | None = None) -> None:
+    """Re-verifica y aplica los modos guardados tras el handshake HDMI/DP (0.3s, 1.0s y 2.0s)."""
+    def _worker():
+        for delay in (0.3, 0.7, 1.0):
+            time.sleep(delay)
+            try:
+                if other_disconnected_names:
+                    for d in list_displays():
+                        if d.get("attached") and d.get("monitor") in other_disconnected_names:
+                            disconnect_display(d["id"])
+                restore_saved_monitor_modes()
+            except Exception:
+                pass
+    threading.Thread(target=_worker, daemon=True).start()
+
+
 def connect_display(device_name: str) -> dict:
     """Conecta (extiende) una pantalla desconectada al escritorio restaurando su resolución y Hz preferidos."""
     if not IS_WINDOWS:
@@ -611,12 +634,26 @@ def connect_display(device_name: str) -> dict:
     if target.get("attached"):
         return {"status": "ok", "message": "La pantalla ya está conectada."}
 
-    if str(device_name).startswith("target:"):
-        # Activar pantalla desconectada vía SetDisplayConfig (extender todas las disponibles)
+    other_disconnected = {
+        d.get("monitor")
+        for d in displays
+        if not d.get("attached") and d["id"] != device_name and d.get("monitor")
+    }
+
+    # Si es un target desconectado pero conocemos su último \\.\DISPLAYx, intentar conectarlo directo primero
+    effective_dev = str(device_name)
+    if effective_dev.startswith("target:"):
+        pref = get_monitor_preference(effective_dev, target.get("monitor"))
+        saved_gdi = (pref or {}).get("gdi_device")
+        active_gdis = {d["id"] for d in displays if d.get("attached")}
+        if saved_gdi and saved_gdi not in active_gdis:
+            effective_dev = saved_gdi
+
+    if effective_dev.startswith("target:"):
+        # Activar pantalla desconectada vía SetDisplayConfig y re-apagar pantallas que debían seguir apagadas
         try:
             ctypes.windll.user32.SetDisplayConfig(0, None, 0, None, 0x00000004 | 0x00000080)  # SDC_TOPOLOGY_EXTEND | SDC_APPLY
-            time.sleep(0.25)
-            restore_saved_monitor_modes()
+            _schedule_mode_restores(other_disconnected)
             return {"status": "ok"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -633,25 +670,40 @@ def connect_display(device_name: str) -> dict:
 
     dm = DEVMODEW()
     dm.dmSize = ctypes.sizeof(DEVMODEW)
-    best = _select_best_mode_for_device(user32, device_name, target.get("monitor"))
+    best = _select_best_mode_for_device(user32, effective_dev, target.get("monitor"))
 
     if best:
         dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency, dm.dmBitsPerPel = best
     else:
-        ok = user32.EnumDisplaySettingsW(device_name, ENUM_REGISTRY_SETTINGS, ctypes.byref(dm))
+        ok = user32.EnumDisplaySettingsW(effective_dev, ENUM_REGISTRY_SETTINGS, ctypes.byref(dm))
         if not ok or dm.dmPelsWidth == 0:
-            ok = user32.EnumDisplaySettingsW(device_name, 0, ctypes.byref(dm))
+            ok = user32.EnumDisplaySettingsW(effective_dev, 0, ctypes.byref(dm))
         if not ok:
+            if str(device_name).startswith("target:"):
+                try:
+                    ctypes.windll.user32.SetDisplayConfig(0, None, 0, None, 0x00000004 | 0x00000080)
+                    _schedule_mode_restores(other_disconnected)
+                    return {"status": "ok"}
+                except Exception as e:
+                    return {"status": "error", "message": str(e)}
             return {"status": "error", "message": "No se encontró un modo válido para esa pantalla."}
 
     dm.dmPositionX = max_right
     dm.dmPositionY = 0
     dm.dmFields = DM_POSITION | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY
-    user32.ChangeDisplaySettingsExW(device_name, ctypes.byref(dm), None, CDS_UPDATEREGISTRY | CDS_NORESET, None)
+    user32.ChangeDisplaySettingsExW(effective_dev, ctypes.byref(dm), None, CDS_UPDATEREGISTRY | CDS_NORESET, None)
     rc = _commit_display_changes(user32)
     if rc == DISP_CHANGE_SUCCESSFUL:
-        save_monitor_preference(device_name, int(dm.dmPelsWidth), int(dm.dmPelsHeight), int(dm.dmDisplayFrequency), target.get("monitor"))
+        save_monitor_preference(effective_dev, int(dm.dmPelsWidth), int(dm.dmPelsHeight), int(dm.dmDisplayFrequency), target.get("monitor"))
+        _schedule_mode_restores(other_disconnected)
         return {"status": "ok", "width": int(dm.dmPelsWidth), "height": int(dm.dmPelsHeight), "hz": int(dm.dmDisplayFrequency)}
+    if str(device_name).startswith("target:"):
+        try:
+            ctypes.windll.user32.SetDisplayConfig(0, None, 0, None, 0x00000004 | 0x00000080)
+            _schedule_mode_restores(other_disconnected)
+            return {"status": "ok"}
+        except Exception:
+            pass
     return {"status": "error", "message": f"Windows devolvió código {rc}."}
 
 
