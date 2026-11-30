@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.8
+
+### Actualizaciones 100 % automáticas con animación PS5 en vivo
+- **Modo automático permanente (sin interruptor):** las actualizaciones ahora se descargan, verifican con `SHA-256` e instalan automáticamente sin necesidad de configurar ni activar ningún interruptor en **Ajustes**.
+- **Modal animado de progreso en tiempo real (`#vortex-update-modal`):** al descargarse e instalarse una nueva versión, aparece una pantalla animada estilo consola con anillos giratorios, transición de versiones (`vAnterior → vNueva`), pasos en vivo (**1. Descargando paquete**, **2. Verificando SHA-256**, **3. Instalando y reiniciando**), barra de progreso fluida y notas de lanzamiento.
+
 ## 7.13.7
 
 ### Actualizaciones y compatibilidad de equipos

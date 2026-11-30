@@ -162,23 +162,33 @@ class InstallTests(unittest.TestCase):
         c.check()
         self.assertEqual(c.start_install(lambda p: None)["install"]["phase"], "error")
 
-    def test_auto_update_triggers_install_on_check_and_respects_toggle(self):
+    def test_auto_update_always_triggers_install_on_check(self):
         rel = dict(RELEASE, tag_name="v7.12.0", assets=[
             {"name": "Vortex-core-hub-Setup.exe", "browser_download_url": self.BASE + "Vortex-core-hub-Setup.exe"},
             {"name": "checksums-sha256.txt", "browser_download_url": self.BASE + "checksums-sha256.txt"},
         ])
         ready = []
         c = updater.UpdateChecker("7.11.0", fetch=lambda: ("ok", rel), on_auto_install=ready.append)
-        c.set_auto_update(False)
+        self.assertTrue(c.is_auto_update_enabled())
         c.check()
-        self.assertEqual(ready, [])
-        c.set_auto_update(True)
         for _ in range(200):
             if not c._installing:
                 break
             updater.time.sleep(0.01)
         self.assertEqual(len(ready), 1)
         self.assertTrue(os.path.isfile(ready[0]))
+
+    def test_simulate_animation_runs_and_resets(self):
+        c = updater.UpdateChecker("7.13.7", fetch=lambda: ("none", None))
+        st = c.simulate_animation()
+        self.assertIn(st["install"]["phase"], ("downloading", "verifying", "installing"))
+        for _ in range(600):
+            if not c._installing:
+                break
+            updater.time.sleep(0.02)
+        end = c.get_state()
+        self.assertFalse(c._installing)
+        self.assertEqual(end["install"]["phase"], "idle")
 
 
 class FallbackTests(unittest.TestCase):

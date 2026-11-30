@@ -2761,3 +2761,281 @@ body,
 [hidden] {
   display: none !important;
 }
+
+/* modal animado de actualizacion automatica estilo consola ps5 */
+.upd-auto-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(34, 211, 238, 0.12));
+  border: 1px solid var(--border-focus, rgba(34, 211, 238, 0.35));
+  color: var(--accent-cyan);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.vum-backdrop[hidden] {
+  display: none !important;
+}
+
+.vum-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 98500;
+  background: rgba(5, 8, 16, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: vum-fade-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vum-fade-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.vum-card {
+  width: min(540px, 94vw);
+  background:
+    radial-gradient(circle at 50% 0%, var(--thermal-glow, rgba(34, 211, 238, 0.22)), transparent 62%),
+    linear-gradient(165deg, rgba(18, 24, 42, 0.96) 0%, rgba(10, 14, 25, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  padding: 28px 30px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.vum-orb-stage {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.vum-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.vum-ring-outer {
+  inset: 0;
+  border: 2.5px solid rgba(255, 255, 255, 0.08);
+  border-top-color: var(--accent-cyan);
+  border-right-color: var(--accent-cyan);
+  box-shadow: 0 0 24px var(--thermal-glow, rgba(34, 211, 238, 0.3));
+  animation: vum-spin 1.35s linear infinite;
+}
+
+.vum-ring-inner {
+  inset: 10px;
+  border: 2px dashed rgba(255, 255, 255, 0.18);
+  border-bottom-color: var(--accent-cyan);
+  animation: vum-spin-rev 2.1s linear infinite;
+}
+
+@keyframes vum-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vum-spin-rev {
+  to { transform: rotate(-360deg); }
+}
+
+.vum-core-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-soft, rgba(34, 211, 238, 0.15));
+  color: var(--accent-cyan);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 20px var(--thermal-glow, rgba(34, 211, 238, 0.28));
+}
+
+.vum-svg-arrow {
+  width: 24px;
+  height: 24px;
+  animation: vum-bounce 1.2s ease-in-out infinite;
+}
+
+@keyframes vum-bounce {
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(3px); }
+}
+
+.vum-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
+  text-transform: uppercase;
+}
+
+.vum-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.vum-ver-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.vum-ver-old {
+  color: var(--text-tertiary);
+}
+
+.vum-ver-arrow {
+  color: var(--accent-cyan);
+}
+
+.vum-ver-new {
+  color: #ffffff;
+}
+
+.vum-steps {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.vum-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  transition: all 0.2s ease;
+}
+
+.vum-step-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
+}
+
+.vum-step.active {
+  background: var(--accent-soft, rgba(34, 211, 238, 0.14));
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+}
+
+.vum-step.active .vum-step-dot {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-cyan);
+  animation: bento-pulse 1.1s infinite ease-in-out;
+}
+
+.vum-step.done {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #6ee7b7;
+}
+
+.vum-step.done .vum-step-dot {
+  background: #10b981;
+}
+
+.vum-progress-box {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.vum-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vum-status-msg {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.vum-pct {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.vum-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  position: relative;
+}
+
+.vum-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--thermal-secondary, #3b82f6), var(--accent-cyan));
+  box-shadow: 0 0 16px var(--thermal-glow, rgba(34, 211, 238, 0.45));
+  transition: width 0.24s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.vum-bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: vc-shimmer 1.3s ease-in-out infinite;
+}
+
+.vum-notes {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 10px 14px 10px 28px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
