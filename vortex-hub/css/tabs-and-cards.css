@@ -2499,27 +2499,42 @@ button:active:not(:disabled),
 }
 
 /* limpiador de espacio real (temporales + shaders) */
-.cleanup-card {
+.cleanup-card,
+.debloat-card {
   padding: 18px 22px;
   width: 100%;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
-.cleanup-card .panel-header {
+.cleanup-card .panel-header,
+.debloat-card .panel-header {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px 16px;
+  min-width: 0;
+  max-width: 100%;
 }
-.cleanup-card .panel-header > div:first-child {
-  flex: 1 1 280px;
+.cleanup-card .panel-header > div:first-child,
+.debloat-card .panel-header > div:first-child {
+  flex: 1 1 260px;
   min-width: 0;
 }
 .cleanup-head-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.cleanup-head-actions .clean-btn {
+  white-space: nowrap;
   max-width: 100%;
 }
 .cleanup-grid {
