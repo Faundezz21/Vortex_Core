@@ -1027,6 +1027,23 @@ function updateCleanupSelection() {
   if (span) span.textContent = checked > 0 ? `Limpiar seleccionadas (${checked})` : "Limpiar seleccionadas";
 }
 
+async function _fetchWithRetry(url) {
+  try {
+    return await fetch(url);
+  } catch (err) {
+    await new Promise(r => setTimeout(r, 650));
+    return await fetch(url);
+  }
+}
+
+function _friendlyFetchError(err, fallback) {
+  const msg = String((err && err.message) || "");
+  if (msg.toLowerCase().includes("failed to fetch")) {
+    return "No se pudo conectar con el motor de VortexCore (puerto 8765). Abre la app o pulsa reintentar.";
+  }
+  return msg || fallback;
+}
+
 async function scanDiskCleanup() {
   const container = document.getElementById("cleanup-items-container");
   const totalBadge = document.getElementById("cleanup-total-badge");
@@ -1036,7 +1053,7 @@ async function scanDiskCleanup() {
   if (totalBadge) totalBadge.textContent = "Escaneando...";
 
   try {
-    const res = await fetch(`${API_BASE}/api/cleanup/scan`);
+    const res = await _fetchWithRetry(`${API_BASE}/api/cleanup/scan`);
     if (!res.ok) {
       if (res.status === 404) {
         throw new Error("El servicio activo en segundo plano es de una versión anterior. Haz clic derecho en el icono de la bandeja -> Salir y vuelve a abrir VortexCore Hub.");
@@ -1067,7 +1084,8 @@ async function scanDiskCleanup() {
     container.querySelectorAll(".cleanup-chk").forEach(chk => chk.addEventListener("change", updateCleanupSelection));
     updateCleanupSelection();
   } catch (err) {
-    container.innerHTML = `<div class="dev-item-loading" style="color: var(--accent-red);">Error al escanear: ${err.message}</div>`;
+    if (totalBadge) totalBadge.textContent = "Sin conexión";
+    container.innerHTML = `<div class="dev-item-loading" style="color: var(--accent-red);">${escapeHtml(_friendlyFetchError(err, "Error al escanear espacio"))}</div>`;
   }
 }
 
@@ -1117,7 +1135,7 @@ async function loadDebloatApps() {
   container.innerHTML = `<div class="dev-item-loading">Escaneando paquetes UWP instalados en Windows...</div>`;
 
   try {
-    const res = await fetch(`${API_BASE}/api/debloat/apps`);
+    const res = await _fetchWithRetry(`${API_BASE}/api/debloat/apps`);
     if (!res.ok) throw new Error("Error al consultar catálogo de debloat");
     const data = await res.json();
     debloatCatalogCache = data.apps || [];
@@ -1155,7 +1173,8 @@ async function loadDebloatApps() {
     container.querySelectorAll(".debloat-chk").forEach(chk => chk.addEventListener("change", updateDebloatSelection));
     updateDebloatSelection();
   } catch (err) {
-    container.innerHTML = `<div class="dev-item-loading" style="color: var(--accent-red);">Error al escanear debloat: ${err.message}</div>`;
+    if (statsBadge) statsBadge.textContent = "Sin conexión";
+    container.innerHTML = `<div class="dev-item-loading" style="color: var(--accent-red);">${escapeHtml(_friendlyFetchError(err, "Error al escanear debloat"))}</div>`;
   }
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.9
+
+### Correcciones en Limpieza y Ajustes
+- **Pestaña Limpieza sin recorte de botones y con reintento automático:** los botones de **Limpiador de espacio real** y **Aplicaciones preinstaladas** ahora se ajustan y envuelven limpiamente sin recortarse en el borde derecho, y las consultas reintentan automáticamente ante reconexiones momentáneas.
+- **Ajustes más limpios:** se quitó la píldora innecesaria de `Automáticas` junto al botón `Buscar ahora`.
+
 ## 7.13.8
 
 ### Actualizaciones 100 % automáticas con animación PS5 en vivo
