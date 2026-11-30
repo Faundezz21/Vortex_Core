@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.13.7
+
+### Actualizaciones y compatibilidad de equipos
+- **Verificación de compatibilidad integrada en el actualizador (`updater.py`):** sincronización de versión y perfil de hardware SMBIOS durante el ciclo periódico de búsqueda de actualizaciones.
+
 ## 7.13.6
 
 ### Actualizaciones automáticas en segundo plano

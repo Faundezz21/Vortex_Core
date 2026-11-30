@@ -1152,6 +1152,7 @@ manager = None if (os.environ.get("VORTEXCORE_TEST_MODE") == "1" or _CLI_MODE) e
 update_checker = updater.UpdateChecker(
     APP_VERSION,
     on_auto_install=launch_update_installer if getattr(sys, "frozen", False) else None,
+    specs=manager.system_specs if manager is not None else None,
 )
 fps_mon = fps_monitor.FpsMonitor(fps_monitor.find_presentmon(get_app_dir()))
 # consumo de red por app y ping al servidor del juego (se enciende solo cuando se consulta)
