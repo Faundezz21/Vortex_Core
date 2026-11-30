@@ -254,15 +254,57 @@ class UpdateChecker:
             pass
 
     def is_auto_update_enabled(self) -> bool:
-        return bool(self._prefs.get("auto_update", True))
+        return True
 
-    def set_auto_update(self, enabled: bool) -> dict:
-        self._prefs["auto_update"] = bool(enabled)
-        self._save_prefs()
-        with self._lock:
-            state = dict(self._state)
-        if enabled:
-            self._maybe_auto_install(state)
+    def simulate_animation(self) -> dict:
+        if self._installing:
+            return self.get_state()
+
+        def _sim_worker():
+            with self._lock:
+                prev_state = dict(self._state)
+                self._installing = True
+                self._state = {
+                    **prev_state,
+                    "status": "update",
+                    "current": self.current,
+                    "latest": prev_state.get("latest") or "7.14.0",
+                    "notes": prev_state.get("notes") or [
+                        "Descarga automática en segundo plano desde GitHub Releases",
+                        "Verificación criptográfica de integridad SHA-256",
+                        "Instalación silenciosa y reinicio automático de VortexCore Hub",
+                    ],
+                }
+            try:
+                total_mb = 42.6
+                for pct in (8, 22, 38, 54, 71, 86, 100):
+                    done_mb = (total_mb * pct) / 100.0
+                    self.install = {
+                        "phase": "downloading",
+                        "progress": pct,
+                        "message": f"Descargando {done_mb:.1f} de {total_mb:.1f} MB",
+                    }
+                    time.sleep(0.28)
+                self.install = {
+                    "phase": "verifying",
+                    "progress": 100,
+                    "message": "Verificando firma de seguridad SHA-256 del instalador…",
+                }
+                time.sleep(0.85)
+                self.install = {
+                    "phase": "installing",
+                    "progress": 100,
+                    "message": "Instalando… VortexCore se cerrará y volverá a abrirse sola.",
+                }
+                time.sleep(1.1)
+            finally:
+                with self._lock:
+                    self._state = prev_state
+                    self.install = {"phase": "idle", "progress": 0, "message": ""}
+                    self._installing = False
+
+        threading.Thread(target=_sim_worker, daemon=True, name="vch-upd-sim").start()
+        time.sleep(0.05)
         return self.get_state()
 
     def start(self):
@@ -288,12 +330,12 @@ class UpdateChecker:
         return self.get_state()
 
     def _maybe_auto_install(self, state: dict):
-        if state.get("status") != "update" or not self.is_auto_update_enabled():
+        if state.get("status") != "update":
             return
         if not callable(self.on_auto_install) or self._installing:
             return
         latest = state.get("latest")
-        if not latest or latest == self._prefs.get("dismissed"):
+        if not latest:
             return
         setup, sums = state.get("setup_url"), state.get("checksums_url")
         if setup and sums and setup.startswith(DOWNLOAD_PREFIX) and sums.startswith(DOWNLOAD_PREFIX):

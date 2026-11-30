@@ -56,7 +56,7 @@ from audio_eq_engine import (
 from system_maintenance import (
     get_system_specs, _set_startup_approved_registry, get_startup_apps,
     toggle_startup_app, SAFE_DEBLOAT_CATALOG, get_installed_debloat_apps,
-    remove_debloat_apps, _cleanup_specs, _query_recycle_bin,
+    remove_debloat_apps, CLEANUP_CATEGORY_IDS, _cleanup_specs, _query_recycle_bin,
     _dir_size_and_count, scan_disk_cleanup, run_disk_cleanup,
     diagnose_hardware_health, select_primary_net_iface,
     get_top_memory_processes,
@@ -1609,8 +1609,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 self._send_json(update_checker.check())
             elif action == "dismiss":
                 self._send_json(update_checker.dismiss())
-            elif action == "auto_update":
-                self._send_json(update_checker.set_auto_update(bool(data.get("enabled", True))))
+            elif action == "simulate":
+                self._send_json(update_checker.simulate_animation())
             elif action == "install":
                 if not getattr(sys, "frozen", False):
                     self._send_json({"status": "error", "message": "La actualización automática solo funciona en la versión instalada."}, code=400)

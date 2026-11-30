@@ -474,8 +474,65 @@ function startUpdateProgressPoll() {
       const bar = document.getElementById("ub-bar-fill");
       if (txt) txt.textContent = "Instalando la versión nueva… VortexCore se abrirá sola en unos segundos.";
       if (bar) bar.style.width = "100%";
+      const vumMsg = document.getElementById("vum-status-msg");
+      const vumBar = document.getElementById("vum-bar-fill");
+      const vumPct = document.getElementById("vum-pct");
+      if (vumMsg) vumMsg.textContent = "Aplicando actualización… VortexCore se abrirá sola en unos segundos.";
+      if (vumBar) vumBar.style.width = "100%";
+      if (vumPct) vumPct.textContent = "100%";
     }
-  }, 1000);
+  }, 350);
+}
+
+function renderUpdateAnimationModal(st, inst, busy) {
+  const modal = document.getElementById("vortex-update-modal");
+  if (!modal) return;
+  modal.hidden = !busy;
+  if (!busy) return;
+
+  const oldEl = document.getElementById("vum-ver-old");
+  const newEl = document.getElementById("vum-ver-new");
+  if (oldEl) oldEl.textContent = `v${st.current || "--"}`;
+  if (newEl) newEl.textContent = `v${st.latest || "nueva"}`;
+
+  const pct = inst.phase === "downloading" ? Math.max(4, Math.min(100, Number(inst.progress || 0))) : 100;
+  const pctEl = document.getElementById("vum-pct");
+  const barEl = document.getElementById("vum-bar-fill");
+  const msgEl = document.getElementById("vum-status-msg");
+  const titleEl = document.getElementById("vum-title");
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (barEl) barEl.style.width = `${pct}%`;
+  if (msgEl) msgEl.textContent = inst.message || "Actualizando…";
+  if (titleEl) {
+    titleEl.textContent = inst.phase === "verifying"
+      ? "Verificando integridad SHA-256"
+      : inst.phase === "installing"
+      ? "Instalando nueva versión"
+      : "Descargando actualización automática";
+  }
+
+  const sDown = document.getElementById("vum-step-download");
+  const sVer = document.getElementById("vum-step-verify");
+  const sInst = document.getElementById("vum-step-install");
+  if (sDown) {
+    sDown.classList.toggle("active", inst.phase === "downloading");
+    sDown.classList.toggle("done", inst.phase === "verifying" || inst.phase === "installing");
+  }
+  if (sVer) {
+    sVer.classList.toggle("active", inst.phase === "verifying");
+    sVer.classList.toggle("done", inst.phase === "installing");
+  }
+  if (sInst) {
+    sInst.classList.toggle("active", inst.phase === "installing");
+    sInst.classList.toggle("done", false);
+  }
+
+  const notesEl = document.getElementById("vum-notes");
+  if (notesEl) {
+    const notes = (st.notes || []).slice(0, 3);
+    notesEl.innerHTML = notes.map(n => `<li>${updEscape(n)}</li>`).join("");
+    notesEl.hidden = !notes.length;
+  }
 }
 
 function renderUpdateState(st) {
@@ -483,18 +540,10 @@ function renderUpdateState(st) {
   updateState = st;
   const cur = document.getElementById("upd-current");
   if (cur) cur.textContent = st.current || "--";
-  const autoOn = st.auto_update !== false;
-  const autoBtn = document.getElementById("btn-auto-update");
-  const autoLbl = document.getElementById("btn-auto-update-label");
-  if (autoBtn) {
-    autoBtn.classList.toggle("active", autoOn);
-    autoBtn.setAttribute("aria-checked", autoOn ? "true" : "false");
-  }
-  if (autoLbl) autoLbl.textContent = autoOn ? "Automático" : "Manual";
   const msg = {
     pending: "Aún no se revisa",
     current: `Estás al día${st.latest ? ` (última: ${st.latest})` : ""}`,
-    update: `Hay una versión nueva: ${st.latest}`,
+    update: `Descargando e instalando automáticamente v${st.latest}…`,
     none: "Todavía no hay versiones publicadas en GitHub",
     error: "No se pudo conectar con GitHub",
   }[st.status] || "";
@@ -503,6 +552,7 @@ function renderUpdateState(st) {
   const inst = st.install || { phase: "idle" };
   const busy = ["downloading", "verifying", "installing"].includes(inst.phase);
   if (busy) startUpdateProgressPoll();
+  renderUpdateAnimationModal(st, inst, busy);
   const instBtn = document.getElementById("btn-upd-install");
   if (instBtn) { instBtn.hidden = st.status !== "update"; instBtn.disabled = busy; }
   const banner = document.getElementById("update-banner");
@@ -521,22 +571,6 @@ function renderUpdateState(st) {
     document.getElementById("ub-sub").textContent = `Tienes la ${st.current}. Se descarga desde GitHub, se verifica y se instala sola; tu configuración se mantiene.`;
     document.getElementById("ub-notes").innerHTML = (st.notes || []).slice(0, 4).map(n => `<li>${updEscape(n)}</li>`).join("");
   }
-}
-
-async function toggleAutoUpdate() {
-  const next = !(updateState && updateState.auto_update !== false);
-  try {
-    const res = await fetch(`${API_BASE}/api/update`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "auto_update", enabled: next })
-    });
-    if (res.ok) {
-      const st = await res.json();
-      renderUpdateState(st);
-      logConsole(st.auto_update ? "Actualizaciones automáticas activadas." : "Actualizaciones automáticas en modo manual.");
-    }
-  } catch (e) {}
 }
 
 async function loadUpdateState() {
