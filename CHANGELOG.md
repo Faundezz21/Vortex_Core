@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.10
+
+### Mando DualSense y gatillos adaptativos en Rocket League
+- **Gatillos libres en juegos competitivos arcade (`RocketLeague.exe`, `Trackmania`, `Kart`):** el modo `Auto` ya no aplica resistencia continua (`Pedal`) en `L2` ni `R2` al detectar Rocket League, dejándolos suaves y sin resistencia (`Normal`) para reacción rápida.
+- **Resistencia tipo pedal suavizada:** el efecto `Continuo` y la fuerza base por defecto (`45 %`) se calibraron para dar una sensación progresiva y realista en simuladores de conducción (`Forza`, `F1`, `Assetto Corsa`, `NFS`) sin endurecer excesivamente los gatillos.
+
 ## 7.13.9
 
 ### Correcciones en Limpieza y Ajustes

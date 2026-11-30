@@ -147,7 +147,8 @@ class DualSenseBridgeTests(unittest.TestCase):
         # Configuración automática por género de juego
         self.assertEqual(dualsense_bridge.resolve_auto_triggers(None)[:2], ("off", "off"))
         self.assertEqual(dualsense_bridge.resolve_auto_triggers("TslGame.exe")[:2], ("bow", "weapon"))
-        self.assertEqual(dualsense_bridge.resolve_auto_triggers("RocketLeague.exe")[:2], ("continuous", "continuous"))
+        self.assertEqual(dualsense_bridge.resolve_auto_triggers("RocketLeague.exe")[:2], ("off", "off"))
+        self.assertEqual(dualsense_bridge.resolve_auto_triggers("ForzaHorizon5.exe")[:2], ("continuous", "continuous"))
         self.assertEqual(dualsense_bridge.resolve_auto_triggers("eldenring.exe")[:2], ("bow", "weapon"))
 
         dsx_payload = b'''{

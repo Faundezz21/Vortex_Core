@@ -37,10 +37,13 @@ _SHOOTER_KEYWORDS = (
     "stalker", "doom", "cyberpunk", "starfield", "re4", "re2", "re8", "alanwake", "left4dead",
     "payday", "rust", "tarkov", "dayz", "arma", "sniper", "borderlands", "metro", "crysis",
 )
+_FREE_TRIGGER_GAMES = (
+    "rocketleague", "trackmania", "kart", "hotwheels",
+)
 _RACING_KEYWORDS = (
-    "rocketleague", "forza", "f1_", "assettocorsa", "acs", "nfs", "needforspeed", "dirt",
-    "wrc", "thecrew", "beamng", "eurotrucks", "amtrucks", "iracing", "kart", "gtav", "gta5",
-    "trackmania", "burnout", "grid", "motogp", "ride", "hotwheels", "projectcars", "automobilista",
+    "forza", "f1_", "assettocorsa", "acs", "nfs", "needforspeed", "dirt",
+    "wrc", "thecrew", "beamng", "eurotrucks", "amtrucks", "iracing", "gtav", "gta5",
+    "burnout", "grid", "motogp", "ride", "projectcars", "automobilista",
 )
 _ACTION_KEYWORDS = (
     "eldenring", "sekiro", "darksouls", "godofwar", "gow", "spider-man", "milesmorales",
@@ -57,6 +60,8 @@ def resolve_auto_triggers(game_exe: str | None) -> tuple[str, str, str]:
         return ("off", "off", "Auto · En espera de juego")
     low = str(game_exe).strip().lower()
     base_name = low[:-4] if low.endswith(".exe") else low
+    if any(k in low for k in _FREE_TRIGGER_GAMES):
+        return ("off", "off", f"Auto · Competitivo libre ({base_name})")
     if any(k in low for k in _SHOOTER_KEYWORDS):
         return ("bow", "weapon", f"Auto · Shooter ({base_name})")
     if any(k in low for k in _RACING_KEYWORDS):
@@ -83,7 +88,7 @@ def detect_active_game_exe() -> str | None:
             return None
         if any(k in low for k in fps_monitor._NON_GAME_KEYWORDS):
             return None
-        if any(k in low for k in (_SHOOTER_KEYWORDS + _RACING_KEYWORDS + _ACTION_KEYWORDS)):
+        if any(k in low for k in (_FREE_TRIGGER_GAMES + _SHOOTER_KEYWORDS + _RACING_KEYWORDS + _ACTION_KEYWORDS)):
             return exe
     except Exception:
         pass
@@ -95,8 +100,9 @@ def encode_adaptive_trigger(mode: str, force_pct: int = 85, freq_hz: int = 25) -
     m = str(mode or "off").strip().lower()
     f_scaled = max(25, min(255, int(round(255.0 * max(10, min(100, int(force_pct))) / 100.0))))
     if m == "continuous":
-        # 0x01: resistencia continua tipo pedal desde el inicio del recorrido
-        return bytes([0x01, 0x00, f_scaled, 0, 0, 0, 0, 0, 0, 0, 0])
+        # 0x01: resistencia continua suave tipo pedal (inicia tras pequeno recorrido inicial)
+        soft_force = max(20, min(175, int(round(175.0 * max(10, min(100, int(force_pct))) / 100.0))))
+        return bytes([0x01, 0x18, soft_force, 0, 0, 0, 0, 0, 0, 0, 0])
     if m == "weapon":
         # 0x02: resistencia por seccion (gatillo de arma con punto de quiebre claro)
         return bytes([0x02, 0x15, 0x68, f_scaled, 0, 0, 0, 0, 0, 0, 0])
@@ -367,7 +373,7 @@ def load_dualsense_config() -> dict:
         "rumble_intensity": 80,
         "trigger_l2_mode": "auto",
         "trigger_r2_mode": "auto",
-        "trigger_force": 85,
+        "trigger_force": 45,
         "dsx_udp_enabled": True,
         "auto_triggers_v2": True,
     }
