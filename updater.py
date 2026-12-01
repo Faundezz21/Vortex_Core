@@ -219,6 +219,40 @@ def updates_dir() -> str:
     return os.path.join(os.path.dirname(state_path()), "updates")
 
 
+def cleanup_old_installers(current_version: str) -> int:
+    # elimina instaladores antiguos o ya aplicados de la carpeta updates
+    cur_v = parse_version(current_version)
+    if cur_v is None:
+        return 0
+    up_dir = updates_dir()
+    if not os.path.isdir(up_dir):
+        return 0
+    removed = 0
+    for name in os.listdir(up_dir):
+        low = name.lower()
+        path = os.path.join(up_dir, name)
+        if not os.path.isfile(path):
+            continue
+        if low.endswith(".sha256.txt"):
+            try:
+                os.remove(path)
+                removed += 1
+            except OSError:
+                pass
+            continue
+        m = re.match(r"^VortexCoreHub-(.+)-Setup\.exe$", name, re.IGNORECASE)
+        if not m:
+            continue
+        iv = parse_version(m.group(1))
+        if iv is not None and iv <= cur_v:
+            try:
+                os.remove(path)
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
 def state_path() -> str:
     base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub")
     return os.path.join(base, "updates.json")
@@ -308,6 +342,7 @@ class UpdateChecker:
         return self.get_state()
 
     def start(self):
+        cleanup_old_installers(self.current)
         threading.Thread(target=self._loop, daemon=True, name="vch-updater").start()
 
     def _loop(self):

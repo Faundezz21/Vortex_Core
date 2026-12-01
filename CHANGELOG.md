@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.11
+
+### Mantenimiento automático y arquitectura modular
+- **Limpieza automática de instaladores antiguos (`updater.py`):** al iniciar, VortexCore elimina automáticamente de `%LOCALAPPDATA%\VortexCoreHub\updates\` los instaladores y archivos `.sha256.txt` de versiones anteriores o ya instaladas.
+- **Modularización completa del backend:** extracción de `power_manager.py` (control térmico WMI, ventiladores, energía y telemetría) y `http_server.py` (servidor REST local y seguridad), dejando `vortex_engine.py` como punto de arranque limpio (~230 líneas).
+
 ## 7.13.10
 
 ### Mando DualSense y gatillos adaptativos en Rocket League
