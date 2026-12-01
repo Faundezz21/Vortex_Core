@@ -190,6 +190,23 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(c._installing)
         self.assertEqual(end["install"]["phase"], "idle")
 
+    def test_cleanup_old_installers_removes_old_and_keeps_newer(self):
+        up_dir = updater.updates_dir()
+        os.makedirs(up_dir, exist_ok=True)
+        old_exe = os.path.join(up_dir, "VortexCoreHub-7.13.8-Setup.exe")
+        cur_exe = os.path.join(up_dir, "VortexCoreHub-7.13.10-Setup.exe")
+        new_exe = os.path.join(up_dir, "VortexCoreHub-7.14.0-Setup.exe")
+        tmp_txt = os.path.join(up_dir, "VortexCoreHub-7.13.8-Setup.exe.sha256.txt")
+        for p in (old_exe, cur_exe, new_exe, tmp_txt):
+            with open(p, "wb") as f:
+                f.write(b"x")
+        removed = updater.cleanup_old_installers("7.13.10")
+        self.assertEqual(removed, 3)
+        self.assertFalse(os.path.exists(old_exe))
+        self.assertFalse(os.path.exists(cur_exe))
+        self.assertFalse(os.path.exists(tmp_txt))
+        self.assertTrue(os.path.exists(new_exe))
+
 
 class FallbackTests(unittest.TestCase):
     CHANGELOG = NL.join(["# Changelog", "", "## 7.14.0", "", "### Juego", "- **Modo juego** nuevo", "- Ping estable", "",
