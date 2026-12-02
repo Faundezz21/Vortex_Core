@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.13
+
+### HUD estilo PlayStation 5 y filtro de batería en periféricos
+- **Batería de periféricos limpia (`game_overlay.py`):** se excluye la batería interna del portátil (`type: laptop`/`desktop`) del bloque `PERIF`, evitando que aparezca `BATER 96%` y mostrando únicamente periféricos reales como mando (`PS5`/`MANDO`) y auriculares (`AURIC`).
+- **Barra de overlay refinada y tema `PlayStation 5`:** separadores en punto suave, pastillas de temperatura translúcidas sin bordes toscos, nueva altura/cápsula en barra y nuevo tema **PlayStation 5** disponible tanto en el HUD nativo como en la vista previa del Hub de juego.
+
 ## 7.13.12
 
 ### Hub de juego estilo PS5

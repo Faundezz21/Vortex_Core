@@ -47,6 +47,7 @@ let overlayCfg = { enabled: false, corner: "tl", size: "m", opacity: 85, only_ga
 let overlayTelemetry = null;
 // colores de la vista previa de cada tema del hud
 const HUD_THEMES = {
+  ps5: { name: "PlayStation 5", bg: "14,18,30", label: "#94a3b8", accent: "#60a5fa", border: "rgba(255,255,255,.16)", r: 1, font: "'Segoe UI'" },
   vortex: { name: "Vortex", bg: "12,16,24", label: "#8b95a9", accent: "#00e5ff", border: "rgba(255,255,255,.14)", r: 1, font: "'Segoe UI'" },
   tactico: { name: "Táctico", bg: "18,18,16", label: "#f2a900", accent: "#f2a900", border: "rgba(242,169,0,.45)", r: 0.15, font: "Bahnschrift", stripe: "#f2a900" },
   arena: { name: "Arena", bg: "11,18,52", label: "#5cb8ff", accent: "#3b9cff", border: "rgba(127,184,255,.4)", r: 1, font: "Bahnschrift", stripe: "#2e8bff", stripe2: "#ff7a1a" },
@@ -114,6 +115,17 @@ function renderOverlayPreview() {
     if (items.includes("ram")) { const pct = ovNum(t.ram_pct); parts.push(seg("RAM", pct != null ? `${Math.round(pct)}%` : "--", "#f4f6fa")); }
     if (items.includes("ping")) parts.push(seg("PING", "34 ms", "#34d399"));
     if (items.includes("fan")) { const r = [ovNum(t.fan1_rpm), ovNum(t.fan2_rpm)].filter(v => v); if (r.length) parts.push(seg("FAN", r.map(v => (v / 1000).toFixed(1) + "k").join(" · "), "#f4f6fa")); }
+    if (items.includes("bat")) {
+      const devs = (t.battery_devices || []).filter(d => !["battery", "laptop", "desktop"].includes(d.type) && ovNum(d.percent) != null);
+      const tags = devs.slice(0, 2).map(d => {
+        const dt = (d.type || "").toLowerCase(), nm = (d.name || "").toLowerCase();
+        const tag = dt === "gamepad" || /dualsense|dualshock|xbox|controller|gamepad|mando/.test(nm) ? (nm.includes("dualsense") ? "PS5" : "MANDO")
+          : dt === "headphone" || /head|auric|barracuda|arctis|cloud/.test(nm) ? "AURIC"
+          : dt === "mouse" ? "RATÓN" : dt === "keyboard" ? "TECL" : "DISP";
+        return `${tag} ${Math.round(ovNum(d.percent))}%`;
+      });
+      parts.push(seg("PERIF", tags.length ? tags.join(" · ") : "PS5 92% · AURIC 68%", "#34d399"));
+    }
     if (items.includes("sys")) { const now = new Date(); parts.push(seg(t.on_battery && t.battery_pct != null ? "BAT" : "", t.on_battery && t.battery_pct != null ? `${t.battery_pct}%` : "", "#fbbf24", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)); }
     let strip = parts.join(hudStyle === "integrated" ? "" : '<span class="ovp-div"></span>') || `<span class="ovp-seg"><em>Sin datos</em></span>`;
     // en el estilo integrado lo normal va en blanco y solo se colorean las alertas
