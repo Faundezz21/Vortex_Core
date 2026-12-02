@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.12
+
+### Hub de juego estilo PS5
+- **Rediseño visual del Hub de juego (`tab-game`):** nueva cabecera *Game Control Center* estilo consola PlayStation 5, marco OLED 16:9 con brillo ambiental dinámico según el tema, zonas de esquina con retículas de enfoque, subpaneles translúcidos y selectores/chips en cápsula de alto contraste.
+- **Pulido del overlay nativo (`game_overlay.py`):** brillo superior cristalino estilo PS5 y bordes sutiles en las tarjetas del HUD sin alterar los temas ni las dimensiones existentes.
+
 ## 7.13.11
 
 ### Mantenimiento automático y arquitectura modular
