@@ -270,6 +270,28 @@ class OverlayRowsTests(unittest.TestCase):
         self.assertTrue(cfg["enabled"])
         self.assertEqual(game_overlay.sanitize_config("x"), game_overlay.DEFAULT_CONFIG)
 
+    def test_pad_toast_detection_and_chime(self):
+        devs0 = [{"name": "Batería HP", "type": "laptop", "percent": 95}]
+        p0 = game_overlay.extract_gamepad_map(devs0)
+        self.assertEqual(p0, {})
+        self.assertEqual(game_overlay.diff_gamepad_events(None, p0), [])
+
+        devs1 = devs0 + [{"name": "DualSense Wireless Controller", "type": "gamepad", "percent": 88, "plugged": False}]
+        p1 = game_overlay.extract_gamepad_map(devs1)
+        evs_in = game_overlay.diff_gamepad_events(p0, p1)
+        self.assertEqual(len(evs_in), 1)
+        self.assertTrue(evs_in[0]["connected"])
+        self.assertEqual(evs_in[0]["percent"], 88)
+
+        evs_out = game_overlay.diff_gamepad_events(p1, p0)
+        self.assertEqual(len(evs_out), 1)
+        self.assertFalse(evs_out[0]["connected"])
+
+        wav_on = game_overlay._build_pad_chime_wav(True)
+        wav_off = game_overlay._build_pad_chime_wav(False)
+        self.assertTrue(wav_on.startswith(b"RIFF") and b"WAVE" in wav_on[:16])
+        self.assertTrue(wav_off.startswith(b"RIFF") and len(wav_off) > 44)
+
 
 if __name__ == "__main__":
     unittest.main()
