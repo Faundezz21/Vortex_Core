@@ -2918,6 +2918,265 @@ details[open] .net-boost-title::before {
   .ov-body { grid-template-columns: 1fr; }
 }
 
+/* hub de juego estilo consola ps5 */
+.ps5-game-hub {
+  gap: 18px;
+}
+
+.ps5-hub-hero {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 26px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.22);
+  background:
+    radial-gradient(ellipse 60% 120% at 88% -20%, rgba(59, 130, 246, 0.24), transparent 70%),
+    radial-gradient(ellipse 45% 90% at 10% 110%, rgba(0, 180, 255, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(11, 17, 34, 0.94) 0%, rgba(8, 12, 23, 0.96) 100%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ps5-hub-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ps5-hub-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #7dd3fc;
+}
+
+.ps5-hub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+}
+
+.ps5-hub-hero h2 {
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.ps5-hub-hero p {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.ps5-hub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: all 0.2s ease;
+}
+
+.ps5-hub-badge.is-active {
+  color: #090d16;
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 22px rgba(255, 255, 255, 0.25);
+}
+
+.ps5-game-hub .ps5-card {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  background:
+    radial-gradient(ellipse 70% 50% at 20% 0%, rgba(56, 189, 248, 0.06), transparent 60%),
+    linear-gradient(170deg, rgba(13, 19, 36, 0.88) 0%, rgba(9, 13, 24, 0.94) 100%);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.36);
+}
+
+.ps5-game-hub .ov-head-info h3,
+.ps5-game-hub .ps5-gm-card h3 {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.ps5-monitor-frame {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55), 0 0 32px var(--stage-glow, rgba(56, 189, 248, 0.14));
+  transition: box-shadow 0.25s ease;
+}
+
+.ps5-monitor-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 6px 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.ps5-monitor-tag {
+  color: #e2e8f0;
+}
+
+.ps5-game-hub .ov-stage {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background:
+    radial-gradient(ellipse at 75% 110%, var(--stage-glow, rgba(56, 189, 248, 0.28)), transparent 62%),
+    radial-gradient(ellipse at 20% 0%, rgba(37, 99, 235, 0.28), transparent 58%),
+    linear-gradient(160deg, #111b36 0%, #090e1c 58%, #10182d 100%);
+}
+
+.ps5-game-hub .ov-corner {
+  border: none;
+  border-radius: 10px;
+}
+
+.ps5-game-hub .ov-corner:hover {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+
+.ps5-check-card {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ps5-check-card:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.ps5-subpanel {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ps5-game-hub .ov-options {
+  gap: 12px;
+}
+
+.ps5-game-hub .ov-field-trio.ps5-subpanel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.ps5-game-hub .ov-chip {
+  border-radius: 999px;
+  padding: 6px 13px 6px 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.ps5-game-hub .ov-chip.active {
+  background: #ffffff;
+  color: #090d16;
+  border-color: #ffffff;
+  box-shadow: 0 2px 12px rgba(255, 255, 255, 0.18);
+}
+
+.ps5-game-hub .ov-chip.active::before {
+  border-color: #090d16;
+  background: #090d16 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 9px no-repeat;
+}
+
+.ps5-game-hub .ov-pos {
+  border-radius: 12px;
+  padding: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ps5-game-hub .ov-pos button.active {
+  background: #ffffff;
+  color: #090d16;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.25);
+}
+
+.ps5-game-hub .ov-themes button {
+  border-radius: 999px;
+  padding: 6px 13px 6px 9px;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.ps5-game-hub .ov-themes button.active {
+  background: #ffffff;
+  color: #090d16;
+  border-color: #ffffff;
+  box-shadow: 0 2px 12px rgba(255, 255, 255, 0.2);
+}
+
+.ps5-game-hub .ov-segment {
+  border-radius: 999px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ps5-game-hub .ov-segment button {
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.ps5-game-hub .ov-segment button.active {
+  background: #ffffff;
+  color: #090d16;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.2);
+}
+
+.ps5-game-hub .ov-switch.active .ov-switch-track {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #ffffff;
+}
+
+.ps5-game-hub .ov-switch.active .ov-switch-thumb {
+  background: #090d16;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.ps5-game-hub .ov-switch.active .ov-switch-label {
+  color: #f8fafc;
+}
+
+.ps5-gm-card {
+  padding: 20px 24px;
+}
+
 /* 11. tab 5: memoria ram & game boost */
 .booster-item {
   display: flex;

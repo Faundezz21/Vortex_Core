@@ -609,7 +609,10 @@ def _paint_frame(p, width, height, opacity, radius):
     border = _THEME.get("border", (255, 255, 255))
     bw = _THEME.get("border_w", 1.0) * (s if _THEME.get("border_w") else 1)
     p.round_rect(bw / 2, bw / 2, width - bw, height - bw, radius, fill=_argb(C_BG, bg_alpha),
-                 stroke=_argb(border, _THEME.get("border_a", 30)), stroke_w=bw)
+                 stroke=_argb(border, _THEME.get("border_a", 34)), stroke_w=bw)
+    if not _THEME.get("bevel") and not _THEME.get("topline") and radius > 2 * s:
+        # brillo superior sutil estilo cristal ps5
+        p.rect(radius * 0.7, bw, width - radius * 1.4, max(1.0, s), _argb((255, 255, 255), 34))
     if _THEME.get("bevel"):
         # relieve interior estilo bloque
         p.round_rect(bw + 1.5 * s, bw + 1.5 * s, width - 2 * bw - 3 * s, height - 2 * bw - 3 * s, 0,
@@ -871,7 +874,8 @@ def paint_model(p, model: dict, width: int, height: int, opacity: int):
     for t in model["tiles"]:
         w = inner_w if t["span"] == 2 else tile_w
         x = pad + (tile_w + TILE_GAP * s) * col
-        p.round_rect(x, y, w, tile_h, 10 * s, fill=_argb((255, 255, 255), 13))
+        p.round_rect(x, y, w, tile_h, 10 * s, fill=_argb((255, 255, 255), 14),
+                     stroke=_argb((255, 255, 255), 18), stroke_w=max(1.0, 0.75 * s))
         if t["kind"] == "gauge":
             _paint_gauge(p, t, x, y, w, tile_h)
         elif t["kind"] == "ping":

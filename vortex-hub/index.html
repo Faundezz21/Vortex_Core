@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VortexCore Hub</title>
-  <link rel="icon" type="image/svg+xml" href="logo.svg?v=7.13.11">
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=7.13.11">
-  <link rel="shortcut icon" href="favicon.ico?v=7.13.11">
+  <link rel="icon" type="image/svg+xml" href="logo.svg?v=7.13.12">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=7.13.12">
+  <link rel="shortcut icon" href="favicon.ico?v=7.13.12">
   <style>
     html, body { background: #05060a; margin: 0; color: #f8fafc; }
     #vortex-boot-splash {
@@ -69,9 +69,9 @@
       100% { transform: translateX(260%); }
     }
   </style>
-  <link rel="stylesheet" href="css/base-layout.css?v=7.13.11">
-  <link rel="stylesheet" href="css/tabs-and-cards.css?v=7.13.11">
-  <link rel="stylesheet" href="style.css?v=7.13.11">
+  <link rel="stylesheet" href="css/base-layout.css?v=7.13.12">
+  <link rel="stylesheet" href="css/tabs-and-cards.css?v=7.13.12">
+  <link rel="stylesheet" href="style.css?v=7.13.12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -152,11 +152,11 @@
     
     <!-- barra lateral -->
     <aside class="sidebar">
-      <div class="sidebar-brand" title="VortexCore Hub v7.13.11">
-        <img src="logo.svg?v=7.13.11" class="brand-img" alt="">
+      <div class="sidebar-brand" title="VortexCore Hub v7.13.12">
+        <img src="logo.svg?v=7.13.12" class="brand-img" alt="">
         <div class="brand-text">
           <span class="brand-name">Vortex<span>Core</span></span>
-          <span class="brand-sub">Hub <span class="brand-version">7.13.11</span></span>
+          <span class="brand-sub">Hub <span class="brand-version">7.13.12</span></span>
         </div>
       </div>
 
@@ -321,7 +321,7 @@
                   <svg viewBox="0 0 380 220" class="ac-laptop-svg" aria-hidden="true">
                     <rect x="66" y="12" width="248" height="150" rx="12" fill="#0b0f18" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
                     <rect x="76" y="22" width="228" height="128" rx="6" fill="#06080f"/>
-                    <image href="logo.svg?v=7.13.11" x="155" y="42" width="70" height="70" class="vc-screen-logo"/>
+                    <image href="logo.svg?v=7.13.12" x="155" y="42" width="70" height="70" class="vc-screen-logo"/>
                     <rect x="160" y="122" width="60" height="3.5" rx="1.75" fill="var(--thermal-accent)" opacity="0.9" class="vc-screen-bar"/>
                     <path d="M58 166 H322 L350 196 Q352 202 344 202 H36 Q28 202 30 196 Z" fill="#101522" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
                     <rect x="160" y="190" width="60" height="6" rx="3" fill="rgba(255,255,255,0.1)"/>
@@ -1087,9 +1087,21 @@
 
         <!-- pestana juego: overlay, modo juego y mando -->
         <section class="tab-view" id="tab-game">
-          <div class="settings-stack">
+          <div class="settings-stack ps5-game-hub">
+            <!-- cabecera estilo ps5 control center -->
+            <div class="ps5-hub-hero">
+              <div class="ps5-hub-hero-copy">
+                <span class="ps5-hub-eyebrow"><span class="ps5-hub-dot"></span>GAME CONTROL CENTER</span>
+                <h2>Hub de juego</h2>
+                <p>Telemetría en tiempo real, perfil visual del HUD y aceleración automática de rendimiento.</p>
+              </div>
+              <div class="ps5-hub-hero-right">
+                <div class="ps5-hub-badge" id="ov-hero-mode-badge">HUD en espera</div>
+              </div>
+            </div>
+
             <!-- overlay en juego -->
-            <div class="glass-card ov-card">
+            <div class="glass-card ov-card ps5-card">
               <div class="ov-head">
                 <div class="ov-head-info">
                   <h3>Overlay en juego</h3>
@@ -1103,24 +1115,30 @@
 
               <div class="ov-body">
                 <div class="ov-stage-wrap">
-                  <div class="ov-stage" id="overlay-stage" data-corner="tl">
-                    <button class="ov-corner" data-corner="tl" onclick="setOverlay({corner: 'tl'})" title="Arriba a la izquierda"></button>
-                    <button class="ov-corner" data-corner="tc" onclick="setOverlay({corner: 'tc'})" title="Arriba al centro"></button>
-                    <button class="ov-corner" data-corner="tr" onclick="setOverlay({corner: 'tr'})" title="Arriba a la derecha"></button>
-                    <button class="ov-corner" data-corner="bl" onclick="setOverlay({corner: 'bl'})" title="Abajo a la izquierda"></button>
-                    <button class="ov-corner" data-corner="bc" onclick="setOverlay({corner: 'bc'})" title="Abajo al centro"></button>
-                    <button class="ov-corner" data-corner="br" onclick="setOverlay({corner: 'br'})" title="Abajo a la derecha"></button>
-                    <div class="ov-preview" id="overlay-preview"></div>
+                  <div class="ps5-monitor-frame">
+                    <div class="ps5-monitor-bar">
+                      <span class="ps5-monitor-tag">VISTA PREVIA EN VIVO</span>
+                      <span class="ps5-monitor-res">16:9 · BORDERLESS</span>
+                    </div>
+                    <div class="ov-stage" id="overlay-stage" data-corner="tl">
+                      <button class="ov-corner" data-corner="tl" onclick="setOverlay({corner: 'tl'})" title="Arriba a la izquierda"></button>
+                      <button class="ov-corner" data-corner="tc" onclick="setOverlay({corner: 'tc'})" title="Arriba al centro"></button>
+                      <button class="ov-corner" data-corner="tr" onclick="setOverlay({corner: 'tr'})" title="Arriba a la derecha"></button>
+                      <button class="ov-corner" data-corner="bl" onclick="setOverlay({corner: 'bl'})" title="Abajo a la izquierda"></button>
+                      <button class="ov-corner" data-corner="bc" onclick="setOverlay({corner: 'bc'})" title="Abajo al centro"></button>
+                      <button class="ov-corner" data-corner="br" onclick="setOverlay({corner: 'br'})" title="Abajo a la derecha"></button>
+                      <div class="ov-preview" id="overlay-preview"></div>
+                    </div>
                   </div>
-                  <div class="ov-stage-hint">Haz clic en una esquina para mover el overlay</div>
-                  <label class="ov-check ov-check-left">
+                  <div class="ov-stage-hint">Haz clic en cualquier zona de la pantalla para fijar el overlay</div>
+                  <label class="ov-check ov-check-left ps5-check-card">
                     <input type="checkbox" id="overlay-only-games" onchange="setOverlay({only_games: this.checked})">
                     <span>Mostrar solo mientras juegas <small class="ov-check-hint">se oculta en el escritorio, navegador y otras apps</small></span>
                   </label>
                 </div>
 
                 <div class="ov-options">
-                  <div class="ov-field">
+                  <div class="ov-field ps5-subpanel">
                     <span class="ov-field-label">Datos que se muestran</span>
                     <div class="ov-chips" id="overlay-items">
                       <button class="ov-chip" data-item="fps" onclick="toggleOverlayItem('fps')">FPS</button>
@@ -1134,7 +1152,7 @@
                       <button class="ov-chip" data-item="sys" onclick="toggleOverlayItem('sys')">Hora y batería</button>
                     </div>
                   </div>
-                  <div class="ov-field ov-field-row">
+                  <div class="ov-field ov-field-row ps5-subpanel">
                     <div>
                       <span class="ov-field-label">Posición en pantalla</span>
                       <div class="ov-pos" id="overlay-pos">
@@ -1155,7 +1173,7 @@
                       <small class="ov-hk-hint" id="overlay-hk-hint">Usa Ctrl, Alt o Shift con otra tecla, o una tecla sola como F8, Insert o Inicio</small>
                     </div>
                   </div>
-                  <div class="ov-field">
+                  <div class="ov-field ps5-subpanel">
                     <span class="ov-field-label">Tema</span>
                     <div class="ov-themes" id="overlay-theme">
                       <button data-theme="auto" onclick="setOverlay({theme: 'auto'})"><i class="ov-sw ov-sw-auto"></i>Según el juego</button>
@@ -1168,7 +1186,7 @@
                     </div>
                     <small class="ov-theme-hint" id="overlay-theme-hint">Táctico: PUBG, Apex · Arena: Rocket League, Fortnite, Overwatch · Operaciones: CS2, Rainbow Six · Pixel: Minecraft, Terraria · Competitivo: Valorant, LoL</small>
                   </div>
-                  <div class="ov-field-trio">
+                  <div class="ov-field-trio ps5-subpanel">
                     <div class="ov-field">
                       <span class="ov-field-label">Estilo</span>
                       <div class="ov-segment" id="overlay-style">
@@ -1203,7 +1221,7 @@
 
 
             <!-- modo juego automatico -->
-            <div class="glass-card setting-row">
+            <div class="glass-card setting-row ps5-card ps5-gm-card">
               <div class="setting-info">
                 <h3>Modo juego automático</h3>
                 <p>Al detectar un juego pasa a <b>Rendimiento</b> (CPU al máximo y ventiladores al 100 %). Al cerrarlo, espera 90 segundos y vuelve al modo que tenías. Si cambias el modo a mano durante la partida o usas el modo Manual, no lo toca.</p>
@@ -2325,10 +2343,10 @@
   <!-- notificaciones flotantes -->
   <div class="vortex-toast-container" id="vortex-toast-container"></div>
 
-  <script src="app.js?v=7.13.11"></script>
-  <script src="js/gamepad-studio.js?v=7.13.11"></script>
-  <script src="js/audio-suite.js?v=7.13.11"></script>
-  <script src="js/system-tabs.js?v=7.13.11"></script>
-  <script src="js/display-manual.js?v=7.13.11"></script>
+  <script src="app.js?v=7.13.12"></script>
+  <script src="js/gamepad-studio.js?v=7.13.12"></script>
+  <script src="js/audio-suite.js?v=7.13.12"></script>
+  <script src="js/system-tabs.js?v=7.13.12"></script>
+  <script src="js/display-manual.js?v=7.13.12"></script>
 </body>
 </html>

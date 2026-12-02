@@ -189,6 +189,15 @@ function renderOverlayConfig() {
   const stage = document.getElementById("overlay-stage");
   stage.dataset.corner = overlayCfg.corner;
   stage.classList.toggle("is-off", !overlayCfg.enabled);
+  const themeKey = (overlayCfg.theme === "auto" ? overlayCfg.active_theme : overlayCfg.theme) || "vortex";
+  const themeObj = HUD_THEMES[themeKey] || HUD_THEMES.vortex;
+  const frame = stage.closest(".ps5-monitor-frame");
+  if (frame) frame.style.setProperty("--stage-glow", `${themeObj.accent}44`);
+  const heroBadge = document.getElementById("ov-hero-mode-badge");
+  if (heroBadge) {
+    heroBadge.classList.toggle("is-active", !!overlayCfg.enabled);
+    heroBadge.textContent = overlayCfg.enabled ? `HUD activo · ${themeObj.name}` : "HUD en espera";
+  }
   document.querySelectorAll("#overlay-theme [data-theme]").forEach(b => b.classList.toggle("active", b.dataset.theme === (overlayCfg.theme || "auto")));
   const hint = document.getElementById("overlay-theme-hint");
   if (hint && (overlayCfg.theme || "auto") === "auto" && overlayCfg.active_theme) {
