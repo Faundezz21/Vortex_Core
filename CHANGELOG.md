@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.13.17
+
+### Aviso estilo PS5 en juego al conectar o desconectar el mando
+- **Notificación flotante en juego (`game_overlay.py`):** al conectar o desconectar un mando con VortexCore en la bandeja o en segundo plano, aparece una píldora nativa estilo PS5 en la esquina superior derecha del monitor activo (con nombre del mando, porcentaje/medidor de batería y desvanecimiento suave), incluso si el overlay principal está apagado.
+- **Tono suave de consola:** sonido breve sintetizado de dos notas al conectar y desconectar el mando sin bloquear la aplicación.
+
 ## 7.13.16
 
 ### Limpieza en opciones de mando

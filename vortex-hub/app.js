@@ -1390,7 +1390,7 @@ window.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => splash.remove(), 380);
     }, 180);
   }
-  logConsole("VortexCore Hub v7.13.16 listo. Leyendo sensores...");
+  logConsole("VortexCore Hub v7.13.17 listo. Leyendo sensores...");
   initAllManualSliders();
   initManualFanCurve();
   loadManualPreset("mode1");

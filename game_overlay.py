@@ -2,7 +2,9 @@
 
 import ctypes
 import json
+import math
 import os
+import struct
 import sys
 import threading
 import time
@@ -535,6 +537,7 @@ VK_F10 = 0x79
 ULW_ALPHA = 0x2
 HOTKEY_ID = 0x5643
 TIMER_ID = 1
+TOAST_TIMER_ID = 2
 PIXEL_FORMAT_32BPP_PARGB = 0x000E200B
 UNIT_PIXEL = 2
 
@@ -1070,6 +1073,122 @@ def paint_integrated(p, segs, width: int, height: int, opacity: int):
             x += w
 
 
+# extrae el mapa de mandos conectados desde battery_devices
+def extract_gamepad_map(devs: list | None) -> dict[str, dict]:
+    pads = {}
+    for d in devs or []:
+        if str(d.get("type") or "").lower() != "gamepad":
+            continue
+        name = str(d.get("name") or "Mando").strip()
+        pct = _num(d.get("percent"))
+        pads[name] = {
+            "name": name,
+            "percent": int(round(pct)) if pct is not None else None,
+            "charging": bool(d.get("plugged")),
+        }
+    return pads
+
+
+# compara el estado previo vs actual de mandos y devuelve eventos de conexion/desconexion
+def diff_gamepad_events(prev: dict | None, current: dict) -> list[dict]:
+    if prev is None:
+        return []
+    events = []
+    for name, info in current.items():
+        if name not in prev:
+            events.append({"connected": True, **info})
+    for name, info in prev.items():
+        if name not in current:
+            events.append({"connected": False, **info})
+    return events
+
+
+# sintetiza un tono suave estilo consola en wav pcm de 16 bits
+def _build_pad_chime_wav(connected: bool) -> bytes:
+    sr = 22050
+    notes = ((587.33, 0.085), (880.0, 0.175)) if connected else ((659.25, 0.085), (440.0, 0.175))
+    samples = bytearray()
+    for freq, dur in notes:
+        total = int(sr * dur)
+        for i in range(total):
+            t = i / sr
+            env = min(1.0, i / (sr * 0.012)) * math.exp(-t * 14.0)
+            val = int(max(-32767, min(32767, math.sin(2.0 * math.pi * freq * t) * env * 6200)))
+            samples.extend(struct.pack("<h", val))
+    data_sz = len(samples)
+    hdr = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + data_sz, b"WAVE", b"fmt ", 16,
+                      1, 1, sr, sr * 2, 2, 16, b"data", data_sz)
+    return hdr + bytes(samples)
+
+
+def _play_pad_chime(connected: bool) -> None:
+    if not IS_WINDOWS:
+        return
+    def _worker():
+        try:
+            import winsound
+            wav = _build_pad_chime_wav(connected)
+            winsound.PlaySound(wav, winsound.SND_MEMORY)
+        except Exception:
+            pass
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+# dibuja la pildora de aviso estilo ps5 para conexion o desconexion del mando
+def paint_pad_toast(p, toast: dict, width: int, height: int):
+    s = p.s
+    connected = bool(toast.get("connected"))
+    pct = toast.get("percent")
+    charging = bool(toast.get("charging"))
+    accent = (0x60, 0xA5, 0xFA) if connected else (0xF8, 0x71, 0x71)
+    bat_col = C_HOT if (pct is not None and pct < 20) else (C_WARN if (pct is not None and pct < 40) else C_OK)
+
+    # capsula oscura estilo ps5 con borde fino y brillo superior
+    r = (height - 1) / 2
+    p.round_rect(0.5, 0.5, width - 1, height - 1, r, fill=_argb((14, 18, 30), 238),
+                 stroke=_argb((255, 255, 255), 48), stroke_w=max(1.0, s))
+    p.rect(r * 0.8, 1.0 * s, width - r * 1.6, max(1.0, s), _argb((255, 255, 255), 36))
+
+    # circulo izquierdo con icono minimalista de mando
+    ic_d = height - 16 * s
+    ic_x = 8 * s
+    ic_y = 8 * s
+    p.round_rect(ic_x, ic_y, ic_d, ic_d, ic_d / 2, fill=_argb(accent, 42),
+                 stroke=_argb(accent, 140), stroke_w=max(1.0, s))
+    cx = ic_x + ic_d / 2
+    cy = ic_y + ic_d / 2
+    # cuerpo estilizado de mando dentro del circulo
+    p.round_rect(cx - 8.5 * s, cy - 4.5 * s, 17 * s, 9 * s, 4.2 * s, stroke=_argb(accent, 245), stroke_w=max(1.4, 1.4 * s))
+    p.round_rect(cx - 5 * s, cy - 1 * s, 2.2 * s, 2.2 * s, 1.1 * s, fill=_argb(accent, 245))
+    p.round_rect(cx + 2.8 * s, cy - 1 * s, 2.2 * s, 2.2 * s, 1.1 * s, fill=_argb(accent, 245))
+
+    # titulo y subtitulo con bateria
+    raw_name = str(toast.get("name") or "Mando").strip()
+    short_name = "DualSense" if "dualsense" in raw_name.lower() else ("Mando Xbox" if "xbox" in raw_name.lower() else raw_name[:18])
+    title = f"{short_name} conectado" if connected else f"{short_name} desconectado"
+    if connected:
+        if pct is not None:
+            sub = f"Cargando · {pct}%" if charging else f"Batería {pct}% · LED aplicado"
+        else:
+            sub = "LED y perfil aplicados"
+    else:
+        sub = "Se perdió la conexión del mando"
+
+    tx = ic_x + ic_d + 11 * s
+    p.text(title, p.font(11.5, True, "Segoe UI Semibold"), _argb((248, 250, 252)), tx, 11 * s)
+    p.text(sub, p.font(9.5, False, "Segoe UI"), _argb((148, 163, 184)), tx, 28 * s)
+
+    # medidor rapido de bateria a la derecha
+    if connected and pct is not None:
+        bw = 26 * s
+        bh = 9 * s
+        bx = width - 16 * s - bw
+        by = (height - bh) / 2
+        p.round_rect(bx, by, bw, bh, bh / 2, fill=_argb((255, 255, 255), 24), stroke=_argb(bat_col, 130), stroke_w=max(0.8, 0.8 * s))
+        fill_w = max(4 * s, (bw - 4 * s) * max(0, min(100, pct)) / 100.0)
+        p.round_rect(bx + 2 * s, by + 2 * s, fill_w, bh - 4 * s, (bh - 4 * s) / 2, fill=_argb(bat_col, 235))
+
+
 class GameOverlay:
     def __init__(self, get_telemetry, fps_monitor=None, on_change=None, get_net=None):
         self.get_telemetry = get_telemetry
@@ -1078,10 +1197,12 @@ class GameOverlay:
         self.on_change = on_change
         self.config = load_config()
         self.hwnd = None
+        self._toast_hwnd = None
         self.hotkey_ok = False
         self.model = None
         self._size = (0, 0)
         self._wndproc = None
+        self._toast_wndproc = None
         self._gdip_token = None
         self._history = deque(maxlen=HISTORY_LEN)
         self._history_app = None
@@ -1090,6 +1211,10 @@ class GameOverlay:
         self._game_seen = 0.0
         self._theme_key = "vortex"
         self._hk_registered = None
+        self._known_pads = None
+        self._toast_queue = deque(maxlen=4)
+        self._active_toast = None
+        self._toast_start = 0.0
         self._sync_fps()
 
     def start(self):
@@ -1179,6 +1304,15 @@ class GameOverlay:
                                             0, 0, 10, 10, None, None, hinst, None)
         if not self.hwnd:
             return
+        self._toast_wndproc = WNDPROC(self._toast_proc)
+        twc = WNDCLASSEXW()
+        twc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        twc.lpfnWndProc = self._toast_wndproc
+        twc.hInstance = hinst
+        twc.lpszClassName = "VCH_PadToast"
+        _user32.RegisterClassExW(ctypes.byref(twc))
+        self._toast_hwnd = _user32.CreateWindowExW(ex, "VCH_PadToast", "VortexCore Pad Toast", WS_POPUP,
+                                                   0, 0, 10, 10, None, None, hinst, None)
         self._register_hotkey()
         _user32.SetTimer(self.hwnd, TIMER_ID, 500, None)
         self._tick()
@@ -1198,13 +1332,14 @@ class GameOverlay:
         return True
 
     def _tick(self):
+        tel = self.get_telemetry() or {}
+        self._check_pad_toast(tel)
         fps = self.fps.snapshot() if (self.fps and self.config["enabled"]) else None
         self._track_history(fps)
         if not self._visible_wanted(fps):
             if _user32.IsWindowVisible(self.hwnd):
                 _user32.ShowWindow(self.hwnd, SW_HIDE)
             return
-        tel = self.get_telemetry() or {}
         net = None
         if self.get_net and "ping" in self.config["items"]:
             try:
@@ -1320,6 +1455,113 @@ class GameOverlay:
         _user32.UnregisterHotKey(self.hwnd, HOTKEY_ID)
         self.hotkey_ok = bool(_user32.RegisterHotKey(self.hwnd, HOTKEY_ID, hk["mods"] | MOD_NOREPEAT, hk["vk"]))
         self._hk_registered = (hk["mods"], hk["vk"]) if self.hotkey_ok else None
+
+    def _check_pad_toast(self, tel: dict):
+        if not self._toast_hwnd:
+            return
+        pads = extract_gamepad_map(tel.get("battery_devices"))
+        events = diff_gamepad_events(self._known_pads, pads)
+        self._known_pads = pads
+        for ev in events:
+            self._toast_queue.append(ev)
+        if not self._active_toast and self._toast_queue:
+            self._start_next_toast()
+
+    def _start_next_toast(self):
+        if not self._toast_queue:
+            self._active_toast = None
+            _user32.KillTimer(self._toast_hwnd, TOAST_TIMER_ID)
+            if _user32.IsWindowVisible(self._toast_hwnd):
+                _user32.ShowWindow(self._toast_hwnd, SW_HIDE)
+            return
+        self._active_toast = self._toast_queue.popleft()
+        self._toast_start = time.monotonic()
+        _play_pad_chime(bool(self._active_toast.get("connected")))
+        self._render_pad_toast()
+        _user32.SetTimer(self._toast_hwnd, TOAST_TIMER_ID, 33, None)
+
+    def _render_pad_toast(self):
+        if not self._active_toast or not self._toast_hwnd:
+            return
+        elapsed = time.monotonic() - self._toast_start
+        dur = 3.4
+        if elapsed >= dur:
+            self._start_next_toast()
+            return
+        # fade in 0.22s, visible, fade out 0.30s
+        if elapsed < 0.22:
+            alpha = int(255 * (elapsed / 0.22))
+        elif elapsed > dur - 0.30:
+            alpha = int(255 * max(0.0, (dur - elapsed) / 0.30))
+        else:
+            alpha = 255
+
+        fg = _user32.GetForegroundWindow()
+        mon = _user32.MonitorFromWindow(fg or self._toast_hwnd, MONITOR_DEFAULTTOPRIMARY)
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        _user32.GetMonitorInfoW(mon, ctypes.byref(mi))
+        try:
+            dpi = _user32.GetDpiForWindow(self._toast_hwnd) or 96
+        except Exception:
+            dpi = 96
+        s = dpi / 96.0
+        width = int(round(306 * s))
+        height = int(round(54 * s))
+        margin = int(round(20 * s))
+        r = mi.rcMonitor
+        x = r.right - width - margin
+        y = r.top + margin
+
+        screen = _user32.GetDC(None)
+        mdc = _gdi32.CreateCompatibleDC(screen)
+        bih = BITMAPINFOHEADER()
+        bih.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+        bih.biWidth = width
+        bih.biHeight = -height
+        bih.biPlanes = 1
+        bih.biBitCount = 32
+        bits = VP()
+        dib = _gdi32.CreateDIBSection(mdc, ctypes.byref(bih), 0, ctypes.byref(bits), None, 0)
+        old = _gdi32.SelectObject(mdc, dib)
+        bmp, g = VP(), VP()
+        try:
+            _gdip.GdipCreateBitmapFromScan0(width, height, width * 4, PIXEL_FORMAT_32BPP_PARGB, bits, ctypes.byref(bmp))
+            _gdip.GdipGetImageGraphicsContext(bmp, ctypes.byref(g))
+            _gdip.GdipSetSmoothingMode(g, 4)
+            _gdip.GdipSetTextRenderingHint(g, 4)
+            _gdip.GdipGraphicsClear(g, 0)
+            painter = _Painter(g, s)
+            try:
+                paint_pad_toast(painter, self._active_toast, width, height)
+            finally:
+                painter.close()
+            _gdip.GdipDeleteGraphics(g)
+            g = None
+            blend = BLENDFUNCTION(0, 0, max(1, min(255, alpha)), 1)
+            _user32.UpdateLayeredWindow(self._toast_hwnd, screen, ctypes.byref(wintypes.POINT(x, y)),
+                                        ctypes.byref(SIZE(width, height)), mdc, ctypes.byref(wintypes.POINT(0, 0)),
+                                        0, ctypes.byref(blend), ULW_ALPHA)
+            _user32.SetWindowPos(self._toast_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        finally:
+            if g:
+                _gdip.GdipDeleteGraphics(g)
+            if bmp:
+                _gdip.GdipDisposeImage(bmp)
+            _gdi32.SelectObject(mdc, old)
+            _gdi32.DeleteObject(dib)
+            _gdi32.DeleteDC(mdc)
+            _user32.ReleaseDC(None, screen)
+
+    def _toast_proc(self, hwnd, msg, wparam, lparam):
+        try:
+            if msg == WM_TIMER and wparam == TOAST_TIMER_ID:
+                self._render_pad_toast()
+                return 0
+        except Exception:
+            pass
+        return _user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
     def _wnd_proc(self, hwnd, msg, wparam, lparam):
         try:
