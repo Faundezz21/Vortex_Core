@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.13.14
+
+### Diseño global estilo PlayStation 5
+- **Identidad visual PS5 en toda la aplicación (`base-layout.css`):** paleta global azul medianoche/zafiro con luz ambiental PlayStation, navegación lateral en cápsula con foco blanco de alto contraste, tarjetas translúcidas de bordes suaves (`18px`), cabecera tipográfica ligera y botones/toggles/sliders unificados al estilo del *Control Center* de PS5.
+
 ## 7.13.13
 
 ### HUD estilo PlayStation 5 y filtro de batería en periféricos

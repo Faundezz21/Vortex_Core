@@ -1,24 +1,24 @@
-/* variables globales, layout principal, barra lateral y cabecera */
+/* variables globales estilo consola ps5 */
 :root {
-  --bg-app: #05060a;
-  --bg-sidebar: rgba(10, 12, 18, 0.78);
-  --bg-card: rgba(15, 18, 28, 0.72);
-  --bg-card-hover: rgba(22, 26, 40, 0.86);
-  --bg-card-active: rgba(28, 34, 52, 0.94);
+  --bg-app: #070a14;
+  --bg-sidebar: rgba(9, 13, 25, 0.84);
+  --bg-card: rgba(15, 20, 36, 0.74);
+  --bg-card-hover: rgba(22, 29, 50, 0.86);
+  --bg-card-active: rgba(28, 37, 62, 0.94);
 
-  --surface-1: #0b0d14;
-  --surface-2: #121520;
-  --surface-3: #191d2b;
-  --line: rgba(255, 255, 255, 0.08);
+  --surface-1: #0a0e1b;
+  --surface-2: #11182c;
+  --surface-3: #18223d;
+  --line: rgba(255, 255, 255, 0.09);
 
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-focus: rgba(34, 211, 238, 0.55);
-  --border-highlight: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(96, 165, 250, 0.6);
+  --border-highlight: rgba(255, 255, 255, 0.16);
 
-  --thermal-accent: #22d3ee;
-  --thermal-secondary: #3b82f6;
-  --thermal-glow: rgba(34, 211, 238, 0.24);
-  --thermal-soft: rgba(34, 211, 238, 0.10);
+  --thermal-accent: #60a5fa;
+  --thermal-secondary: #2563eb;
+  --thermal-glow: rgba(96, 165, 250, 0.28);
+  --thermal-soft: rgba(96, 165, 250, 0.12);
   --ambient-accent: var(--thermal-accent);
   --ambient-soft: var(--thermal-soft);
 
@@ -28,27 +28,27 @@
   --accent-orange: #f59e0b;
   --accent-green: #10b981;
   --accent-red: #f43f5e;
-  --accent-purple: #8b5cf6;
+  --accent-purple: #818cf8;
 
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
+  --text-secondary: #a1b0c8;
   --text-tertiary: #64748b;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --font-display: 'Inter', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 
   --glow-cyan: 0 0 22px var(--thermal-glow);
   --glow-orange: 0 0 20px rgba(245, 158, 11, 0.28);
   --glow-green: 0 0 20px rgba(16, 185, 129, 0.25);
-  --glow-blue: 0 0 20px rgba(59, 130, 246, 0.28);
+  --glow-blue: 0 0 22px rgba(59, 130, 246, 0.32);
 }
 
 body.thermal-cool {
-  --thermal-accent: #22d3ee;
-  --thermal-secondary: #3b82f6;
-  --thermal-glow: rgba(34, 211, 238, 0.24);
-  --thermal-soft: rgba(34, 211, 238, 0.10);
+  --thermal-accent: #60a5fa;
+  --thermal-secondary: #2563eb;
+  --thermal-glow: rgba(96, 165, 250, 0.28);
+  --thermal-soft: rgba(96, 165, 250, 0.12);
   --ambient-accent: var(--thermal-accent);
   --ambient-soft: var(--thermal-soft);
 }
@@ -96,10 +96,10 @@ body {
   z-index: 0;
   overflow: hidden;
   background:
-    radial-gradient(circle at 42% 22%, var(--ambient-soft) 0%, transparent 52%),
-    radial-gradient(circle at 84% 16%, rgba(59, 130, 246, 0.14) 0%, transparent 48%),
-    radial-gradient(circle at 72% 86%, rgba(139, 92, 246, 0.14) 0%, transparent 52%),
-    #05060a;
+    radial-gradient(circle at 42% 18%, var(--ambient-soft) 0%, transparent 52%),
+    radial-gradient(circle at 86% 14%, rgba(37, 99, 235, 0.22) 0%, transparent 50%),
+    radial-gradient(circle at 72% 88%, rgba(79, 70, 229, 0.16) 0%, transparent 54%),
+    #070a14;
   transition: background 0.9s ease;
 }
 
@@ -171,7 +171,7 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.5));
+  filter: drop-shadow(0 0 12px rgba(96, 165, 250, 0.45));
 }
 
 .brand-img {
@@ -182,14 +182,14 @@ body {
 
 .brand-text h2 {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
   font-family: var(--font-sans);
 }
 
 .brand-text h2 span {
   color: var(--accent-cyan);
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+  text-shadow: 0 0 12px rgba(96, 165, 250, 0.45);
 }
 
 .version-label {
@@ -214,9 +214,9 @@ body {
   border: 1px solid transparent;
   color: var(--text-secondary);
   font-size: 13px;
-  font-weight: 600;
-  padding: 10px 14px;
-  border-radius: 9px;
+  font-weight: 500;
+  padding: 10px 15px;
+  border-radius: 999px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   text-align: left;
@@ -232,22 +232,22 @@ body {
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text-primary);
-  border-color: rgba(255, 255, 255, 0.08);
-  transform: translateX(3px);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .nav-item.active {
-  background: linear-gradient(90deg, rgba(0, 240, 255, 0.12) 0%, rgba(0, 240, 255, 0.02) 100%);
-  color: var(--accent-cyan);
-  border: 1px solid rgba(0, 240, 255, 0.3);
-  box-shadow: inset 3px 0 0 var(--accent-cyan), 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: #ffffff;
+  color: #090d16;
+  font-weight: 600;
+  border: 1px solid #ffffff;
+  box-shadow: 0 6px 22px rgba(255, 255, 255, 0.22);
 }
 
 .nav-item.active .nav-icon {
-  fill: var(--accent-cyan);
-  filter: drop-shadow(0 0 6px var(--accent-cyan));
+  fill: #090d16;
+  filter: none;
 }
 
 /* seccion de bateria y perifericos en el sidebar */
@@ -484,11 +484,10 @@ body {
 }
 
 .header-titles h1 {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  color: #fff;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
 }
 
 .header-actions {
@@ -501,13 +500,13 @@ body {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px;
-  border-radius: 7px;
-  background: rgba(0, 255, 170, 0.1);
-  border: 1px solid rgba(0, 255, 170, 0.3);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
   color: var(--accent-green);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   font-family: var(--font-mono);
 }
 
@@ -521,15 +520,15 @@ body {
 
 .profile-chip, .fan-chip {
   font-size: 11px;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: 7px;
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-subtle);
-  color: var(--accent-cyan);
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
   font-family: var(--font-mono);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -596,11 +595,12 @@ body {
 
 .glass-card {
   background: var(--bg-card);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
   border: 1px solid var(--border-subtle);
   border-top: 1px solid var(--border-highlight);
-  border-radius: 14px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  border-radius: 18px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
   position: relative;
 }
 
@@ -1580,8 +1580,8 @@ body {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--accent-cyan);
-  box-shadow: 0 0 10px var(--accent-cyan);
+  background: #ffffff;
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.7);
   cursor: pointer;
   transition: transform 0.15s;
 }
@@ -1598,42 +1598,44 @@ body {
   font-family: var(--font-mono);
 }
 
-/* botones globales & toggles */
+/* botones globales & toggles estilo ps5 */
 .clean-btn {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text-primary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: var(--font-sans);
 }
 
 .clean-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
   transform: translateY(-1px);
 }
 
 .clean-btn.primary {
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(0, 102, 255, 0.2) 100%);
-  border-color: var(--accent-cyan);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(0, 240, 255, 0.2);
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #090d16;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgba(255, 255, 255, 0.2);
 }
 
 .clean-btn.primary:hover {
-  background: linear-gradient(135deg, var(--accent-cyan), #0066ff);
-  color: #000;
-  box-shadow: 0 4px 16px rgba(0, 240, 255, 0.4);
+  background: #e2e8f0;
+  border-color: #e2e8f0;
+  color: #090d16;
+  box-shadow: 0 6px 22px rgba(255, 255, 255, 0.3);
 }
 
 .clean-btn.mini {
-  padding: 4px 10px;
-  font-size: 10px;
+  padding: 5px 12px;
+  font-size: 10.5px;
 }
 
 .clean-btn.danger {
@@ -1648,22 +1650,23 @@ body {
 
 .toggle-group {
   display: flex;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 3px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.32);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .toggle-group .clean-btn {
   border: none;
   background: transparent;
-  padding: 6px 12px;
+  padding: 6px 14px;
 }
 
 .toggle-group .clean-btn.active {
-  background: var(--accent-cyan);
-  color: #000;
+  background: #ffffff;
+  color: #090d16;
   font-weight: 700;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.2);
 }
 
 .scheme-btns {
