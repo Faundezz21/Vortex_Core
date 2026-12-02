@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.13.15
+
+### Conectividad rápida de mandos, LEDs automáticos y animación PS5
+- **Aplicación inmediata de LEDs (`dualsense_bridge.py`):** detección de DualSense por USB y Bluetooth reducida de `1.2 s` a `0.25 s`; al conectarse o iniciar VortexCore se solicita el modo completo `0x31` antes de enviar el color de barra LED configurado y se re-confirma al recibir el primer reporte completo, corrigiendo los casos donde el mando quedaba sin su color asignado.
+- **Telemetría más rápida (`power_manager.py`):** detección de dispositivos y mandos cada `1.5 s` (y al instante cuando cambia el estado del DualSense).
+- **Notificación animada estilo PS5 (`app.js`, `base-layout.css`):** banner flotante en cápsula con brillo y transición suave al conectar o desconectar cualquier mando.
+
 ## 7.13.14
 
 ### Diseño global estilo PlayStation 5

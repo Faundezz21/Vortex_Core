@@ -1182,6 +1182,7 @@ class DualSenseBridge:
         }
 
     def _run(self) -> None:
+        usb_bt_led_confirmed = False
         while not self._stop_ev.is_set():
             self._poll_auto_game_triggers()
             dll_path = find_vigem_dll()
@@ -1193,7 +1194,15 @@ class DualSenseBridge:
                 if paths:
                     p0 = paths[0]
                     is_bt = "{00001124" in p0.lower()
-                    if self._led_dirty or self.led_color == "rainbow":
+                    newly_connected = any(p not in _led_initialized_paths for p in paths)
+                    if newly_connected:
+                        usb_bt_led_confirmed = False
+                        if is_bt:
+                            hw_sensors.dualsense_request_full_mode(p0)
+                            self._stop_ev.wait(0.06)
+                        self._led_dirty = True
+                        self._apply_leds_now(force_reset=True)
+                    elif self._led_dirty or self.led_color == "rainbow":
                         self._apply_leds_now(force_reset=False)
                     reps = hw_sensors._read_hid_reports(p0, count=1, timeout_ms=120)
                     if reps:
@@ -1210,20 +1219,31 @@ class DualSenseBridge:
                         if parsed and parsed.get("mode") == "full":
                             parsed["bluetooth"] = is_bt
                             hw_sensors._ds_cache.update(at=time.time(), value=parsed)
-                            if self.led_color == "auto":
+                            if not usb_bt_led_confirmed:
+                                usb_bt_led_confirmed = True
+                                self._apply_leds_now(force_reset=False, battery_pct=parsed.get("percent"))
+                            elif self.led_color == "auto":
                                 new_rgb = resolve_led_rgb("auto", parsed.get("percent"), brightness=self.led_brightness)
                                 if new_rgb != self._last_led_rgb:
                                     self._apply_leds_now(force_reset=False, battery_pct=parsed.get("percent"))
                     self._stop_ev.wait(0.035)
                 else:
+                    if _led_initialized_paths or self._last_led_rgb is not None:
+                        _led_initialized_paths.clear()
+                        self._last_led_rgb = None
+                        self._last_bt_path = None
+                        self._led_dirty = True
+                        usb_bt_led_confirmed = False
                     self.live_state = None
-                    _led_initialized_paths.clear()
-                    self._stop_ev.wait(1.2)
+                    self._stop_ev.wait(0.25)
                 continue
 
             self._last_bt_path = bt_path
             self._bridge_session(dll_path, bt_path, self.mode)
             self.active = False
+            self._led_dirty = True
+            self._last_led_rgb = None
+            usb_bt_led_confirmed = False
             self._stop_ev.wait(0.15)
 
     def _bridge_session(self, dll_path: str, bt_path: str, active_mode: str) -> None:
