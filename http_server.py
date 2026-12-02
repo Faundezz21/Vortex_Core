@@ -187,7 +187,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 "quality": hw_sensors.measure_network_quality(),
             })
         elif path == "/api/display":
-            self._send_json(display__ve().manager.get_full_state(include_brightness=True))
+            self._send_json(display_manager.get_full_state(include_brightness=True))
         elif path == "/api/tray/config":
             self._send_json(load_tray_config())
         elif path == "/api/audio_devices":
@@ -588,28 +588,28 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             code = 200 if res.get("status") in ("ok", "partial") else (403 if res.get("needs_admin") else 500)
             self._send_json(res, code=code)
         elif self.path == "/api/display/hz":
-            res = display__ve().manager.set_refresh_rate(data.get("hz"), device_name=data.get("device_name"))
+            res = display_manager.set_refresh_rate(data.get("hz"), device_name=data.get("device_name"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/resolution":
-            res = display__ve().manager.set_resolution(data.get("width"), data.get("height"), device_name=data.get("device_name"))
+            res = display_manager.set_resolution(data.get("width"), data.get("height"), device_name=data.get("device_name"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/disconnect":
-            res = display__ve().manager.disconnect_display(data.get("device_name"))
+            res = display_manager.disconnect_display(data.get("device_name"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/connect":
-            res = display__ve().manager.connect_display(data.get("device_name"))
+            res = display_manager.connect_display(data.get("device_name"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/primary":
-            res = display__ve().manager.set_primary_display(data.get("device_name"))
+            res = display_manager.set_primary_display(data.get("device_name"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/projection":
-            res = display__ve().manager.set_projection_mode(data.get("mode"))
+            res = display_manager.set_projection_mode(data.get("mode"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/layout":
-            res = display__ve().manager.set_display_layout(data.get("positions") or [])
+            res = display_manager.set_display_layout(data.get("positions") or [])
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/identify":
-            res = display__ve().manager.identify_displays()
+            res = display_manager.identify_displays()
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/accent":
             acc = str(data.get("accent") or "cyan").strip().lower()
@@ -624,7 +624,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                 pass
             self._send_json({"status": "ok", "accent": acc})
         elif self.path == "/api/display/brightness":
-            res = display__ve().manager.set_brightness(data.get("brightness"))
+            res = display_manager.set_brightness(data.get("brightness"))
             self._send_json(res, code=200 if res.get("status") == "ok" else 400)
         elif self.path == "/api/display/config":
             if _ve().auto_hz is not None:
@@ -635,7 +635,7 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                     "ac_hz": data.get("ac_hz"),
                     "battery_hz": data.get("battery_hz"),
                 }
-                display__ve().manager.save_config(cfg)
+                display_manager.save_config(cfg)
             self._send_json({"status": "ok", "config": cfg})
         elif self.path == "/api/display/settings":
             try:
