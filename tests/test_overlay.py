@@ -125,6 +125,7 @@ class OverlayRowsTests(unittest.TestCase):
         tel = {
             "battery_devices": [
                 {"name": "Batería HP", "type": "battery", "percent": 80},
+                {"name": "Batería HP (OMEN)", "type": "laptop", "percent": 96},
                 {"name": "DualSense Wireless Controller", "type": "gamepad", "percent": 35},
                 {"name": "Razer Barracuda X 2.4", "type": "headphone", "percent": 73},
             ]

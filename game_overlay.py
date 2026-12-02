@@ -16,7 +16,7 @@ IS_WINDOWS = sys.platform == "win32"
 CORNERS = ("tl", "tc", "tr", "bl", "bc", "br")
 SIZES = {"s": 0.85, "m": 1.0, "l": 1.25}
 STYLES = ("integrated", "compact", "detailed")
-THEME_CHOICES = ("auto", "vortex", "tactico", "arena", "ops", "pixel", "competitivo")
+THEME_CHOICES = ("auto", "ps5", "vortex", "tactico", "arena", "ops", "pixel", "competitivo")
 ITEMS = ("fps", "ping", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys")
 # datos agregados en versiones nuevas que se activan solos en configuraciones antiguas
 ITEMS_VERSION = 3
@@ -320,7 +320,7 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
         elif item == "bat":
             periphs = [
                 d for d in (tel.get("battery_devices") or [])
-                if d.get("type") != "battery" and _num(d.get("percent")) is not None
+                if d.get("type") not in ("battery", "laptop", "desktop") and _num(d.get("percent")) is not None
             ]
             if periphs:
                 parts = []
@@ -330,16 +330,17 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
                     min_pct = min(min_pct, pct_v)
                     dt = str(d.get("type") or "").lower()
                     nm = str(d.get("name") or "").lower()
-                    if dt == "gamepad":
-                        tag = "PS5" if "dualsense" in nm else ("XBOX" if "xbox" in nm else "MANDO")
-                    elif dt == "headphone":
+                    if dt == "gamepad" or any(k in nm for k in ("dualsense", "dualshock", "xbox", "controller", "gamepad", "mando")):
+                        tag = "PS5" if ("dualsense" in nm or "dualshock" in nm) else ("XBOX" if "xbox" in nm else "MANDO")
+                    elif dt == "headphone" or any(k in nm for k in ("headset", "headphone", "auric", "barracuda", "arctis", "cloud")):
                         tag = "AURIC"
-                    elif dt == "mouse":
+                    elif dt == "mouse" or any(k in nm for k in ("mouse", "raton", "ratón")):
                         tag = "RATÓN"
-                    elif dt == "keyboard":
+                    elif dt == "keyboard" or any(k in nm for k in ("keyboard", "teclado")):
                         tag = "TECL"
                     else:
-                        tag = (str(d.get("name") or "DISP").strip()[:5]).upper()
+                        clean_nm = nm.replace("batería de ", "").replace("bateria de ", "").replace("battery ", "").strip()
+                        tag = (clean_nm[:5] or "DISP").upper()
                     parts.append(f"{tag} {pct_v:.0f}%")
                 col = C_HOT if min_pct < 20 else (C_WARN if min_pct < 40 else C_OK)
                 model["tiles"].append({
@@ -545,6 +546,10 @@ def _argb(c, a=255) -> int:
 # temas originales inspirados en el estilo visual de cada tipo de juego (sin logos ni fuentes de los juegos)
 THEMES = {
     "vortex": {"name": "Vortex"},
+    "ps5": {"name": "PlayStation 5", "bg": (0x0E, 0x12, 0x1E), "label": (0x94, 0xA3, 0xB8),
+            "accent": (0x60, 0xA5, 0xFA), "text": (0xF8, 0xFA, 0xFC), "muted": (0x94, 0xA3, 0xB8),
+            "border": (0xFF, 0xFF, 0xFF), "border_a": 42, "radius": 1.0,
+            "font": "Segoe UI", "font_bold": "Segoe UI Semibold"},
     "tactico": {"name": "Táctico", "bg": (0x12, 0x12, 0x10), "label": (0xF2, 0xA9, 0x00), "accent": (0xF2, 0xA9, 0x00),
                 "text": (0xF5, 0xF0, 0xE6), "muted": (0x9A, 0x93, 0x84), "border": (0xF2, 0xA9, 0x00), "border_a": 70,
                 "radius": 0.15, "font": "Bahnschrift", "font_bold": "Bahnschrift SemiBold", "stripe": (0xF2, 0xA9, 0x00)},
@@ -618,7 +623,7 @@ def _paint_frame(p, width, height, opacity, radius):
         p.round_rect(bw + 1.5 * s, bw + 1.5 * s, width - 2 * bw - 3 * s, height - 2 * bw - 3 * s, 0,
                      stroke=_argb((255, 255, 255), 45), stroke_w=max(1.0, s))
     if _THEME.get("topline"):
-        p.rect(radius * 0.6, 0, width - radius * 1.2, max(3.0, 3 * s), _argb(_THEME["topline"], 240))
+        p.rect(radius * 0.7, 0, width - radius * 1.4, max(1.5, 1.5 * s), _argb(_THEME["topline"], 210))
     if _THEME.get("stripe"):
         p.round_rect(2 * s, height * 0.22, 3 * s, height * 0.56, 1.5 * s, fill=_argb(_THEME["stripe"], 235))
     if _THEME.get("stripe2"):
@@ -888,7 +893,7 @@ def paint_model(p, model: dict, width: int, height: int, opacity: int):
             y += tile_h + TILE_GAP * s
 
 
-COMPACT_H = 32
+COMPACT_H = 34
 
 
 # convierte el modelo en segmentos de una sola linea
@@ -952,13 +957,12 @@ def compact_width(p, segs) -> int:
 
 def paint_compact(p, segs, width: int, height: int, opacity: int):
     s = p.s
-    bg_alpha = int(min(245, 2.45 * opacity))
     _paint_frame(p, width, height, opacity, (height - 1) / 2)
-    x = 12 * s
+    x = 13 * s
     for i, seg in enumerate(segs):
         if i:
-            # separador vertical fino entre datos
-            p.rect(x + 10 * s, height * 0.28, max(1.0, s), height * 0.44, _argb((255, 255, 255), 34))
+            # punto separador sutil estilo consola en lugar de barra vertical tosca
+            p.round_rect(x + 9 * s, height / 2 - 1.5 * s, 3 * s, 3 * s, 1.5 * s, _argb((255, 255, 255), 55))
             x += 21 * s
         for text, size, bold, color, pill in seg:
             f = _run_font(p, size, bold)
@@ -966,11 +970,11 @@ def paint_compact(p, segs, width: int, height: int, opacity: int):
             # alinea las etiquetas chicas con la linea base de los numeros grandes
             dy = (size * 0.22 * s) if size < 12 else 0
             if pill:
-                # la temperatura va en una pastilla de su color para leerla de un vistazo
+                # pastilla suave sin borde grueso para lectura limpia
                 x += 4 * s
-                ph = height * 0.62
+                ph = height * 0.60
                 p.round_rect(x, (height - ph) / 2, w + PILL_PAD * 2 * s, ph, ph / 2,
-                             fill=_argb(color, 52), stroke=_argb(color, 120))
+                             fill=_argb(color, 36), stroke=_argb(color, 65), stroke_w=max(0.75, 0.75 * s))
                 p.text(text, f, _argb(color), x + PILL_PAD * s, (height - h) / 2)
                 x += w + PILL_PAD * 2 * s
             else:
