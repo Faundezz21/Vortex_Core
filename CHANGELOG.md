@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.13.16
+
+### Limpieza en opciones de mando
+- **Interfaz más limpia (`gamepad-studio`):** eliminada la opción visible *Servidor UDP DualSenseX (Puerto 6969)* de la lista de ajustes del mando (la compatibilidad sigue funcionando de forma transparente en segundo plano).
+
 ## 7.13.15
 
 ### Conectividad rápida de mandos, LEDs automáticos y animación PS5
