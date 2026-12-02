@@ -209,11 +209,6 @@ function _applyDualSenseUi(cfg) {
     _updateGsRange(trigForceSlider, "gs-trig-force-val", "%");
   }
 
-  const dsxUdpSw = document.getElementById("gs-dsx-udp-sw");
-  if (dsxUdpSw) {
-    dsxUdpSw.checked = (cfg.dsx_udp_enabled !== undefined ? !!cfg.dsx_udp_enabled : true);
-  }
-
   const hairOn = !!cfg.hair_triggers;
   const hairSw = document.getElementById("gs-hair-sw");
   const xbHairSw = document.getElementById("gs-xb-hair-sw");
