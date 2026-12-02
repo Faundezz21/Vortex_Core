@@ -862,8 +862,10 @@ class VortexCoreManager:
                 self.telemetry["health_score"] = max(45, health)
                 self.telemetry["health_status"] = "ÓPTIMO" if health >= 85 else "MODERADO" if health >= 70 else "ELEVADO"
 
-                # 6. deteccion de dispositivos y mandos (2.4ghz y bluetooth) cada 5s
-                if tick % 10 == 0:
+                # 6. deteccion rapida de dispositivos y mandos (cada 1.5s o al cambiar dualsense)
+                ds_present = bool((hw_sensors._ds_cache or {}).get("value"))
+                if tick % 3 == 0 or ds_present != getattr(self, "_last_ds_present", None):
+                    self._last_ds_present = ds_present
                     devs = self._get_battery_devices()
                     self.telemetry["battery_devices"] = devs
                     self._check_low_battery_alerts(devs)
