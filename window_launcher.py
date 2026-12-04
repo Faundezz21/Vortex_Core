@@ -96,6 +96,51 @@ def _find_suite_window_hwnd():
         return None
 
 
+def close_all_suite_windows():
+    """Cierra todas las ventanas y procesos de Edge dedicados al perfil de VortexCore Hub."""
+    try:
+        user32 = ctypes.windll.user32
+        hwnds = []
+
+        def enum_proc(hwnd, lparam):
+            if not user32.IsWindow(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length > 0:
+                buff = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buff, length + 1)
+                val_low = buff.value.lower()
+                if "vortexcore hub" in val_low and not any(bad in val_low for bad in ("github", "faundezz21", "setup", "instalador")):
+                    hwnds.append(hwnd)
+            return True
+
+        EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        user32.EnumWindows(EnumWindowsProc(enum_proc), 0)
+        for h in hwnds:
+            user32.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
+    except Exception:
+        pass
+    try:
+        import psutil
+        target_tag = "vortexcorehub\\profile"
+        procs = []
+        for p in psutil.process_iter(["name", "cmdline"]):
+            try:
+                nm = (p.info.get("name") or "").lower()
+                if nm != "msedge.exe":
+                    continue
+                cmd = " ".join(p.info.get("cmdline") or []).lower().replace("/", "\\")
+                if target_tag in cmd:
+                    p.terminate()
+                    procs.append(p)
+            except Exception:
+                pass
+        if procs:
+            psutil.wait_procs(procs, timeout=0.6)
+    except Exception:
+        pass
+
+
 def apply_window_icon(hwnd):
     """Fuerza el icono oficial (vortex_icon.ico) en la barra de título y barra de tareas de la ventana."""
     global _window_hicons

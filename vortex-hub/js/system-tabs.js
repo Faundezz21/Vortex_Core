@@ -111,26 +111,36 @@ function renderOverlayPreview() {
     if (items.includes("fps")) parts.push(`<span class="ovp-seg"><b class="big" style="color:#34d399">144</b><em>FPS</em></span>`);
     if (items.includes("cpu")) { const tc = ovNum(t.cpu_temp), u = ovNum(t.cpu_usage); parts.push(seg("CPU", tc != null ? `<i class="ovp-tpill" style="--c:${ovTempColor(tc, 85, 95)}">${Math.round(tc)}°</i>` : "--", ovTempColor(tc, 85, 95), u != null ? `${Math.round(u)}%` : "")); }
     if (items.includes("gpu")) { const tg = ovNum(t.gpu_temp), u = ovNum(t.gpu_usage); parts.push(seg("GPU", tg != null ? `<i class="ovp-tpill" style="--c:${ovTempColor(tg, 78, 87)}">${Math.round(tg)}°</i>` : "--", ovTempColor(tg, 78, 87), u != null ? `${Math.round(u)}%` : "")); }
-    if (items.includes("vram")) { const vu = ovNum(t.gpu_vram_used_mb), vt = ovNum(t.gpu_vram_total_mb); if (vu != null && vt) parts.push(seg("VRAM", `${(vu / 1024).toFixed(1)}/${Math.round(vt / 1024)}G`, "#f4f6fa")); }
-    if (items.includes("ram")) { const pct = ovNum(t.ram_pct); parts.push(seg("RAM", pct != null ? `${Math.round(pct)}%` : "--", "#f4f6fa")); }
+    if (items.includes("vram")) { const vu = ovNum(t.gpu_vram_used_mb), vt = ovNum(t.gpu_vram_total_mb); if (vu != null && vt) { const vp = Math.round(100 * vu / vt); const bc = vp >= 90 ? "#f87171" : vp >= 78 ? "#fbbf24" : th.accent; parts.push(seg("VRAM", `<span class="ovp-bar" style="--bar-pct:${vp}%;--bar-col:${bc}">${(vu / 1024).toFixed(1)}/${Math.round(vt / 1024)}G</span>`, "#f4f6fa")); } }
+    if (items.includes("ram")) { const pct = ovNum(t.ram_pct); const rp = pct != null ? Math.round(pct) : 0; const bc = rp >= 90 ? "#f87171" : rp >= 78 ? "#fbbf24" : th.accent; parts.push(seg("RAM", pct != null ? `<span class="ovp-bar" style="--bar-pct:${rp}%;--bar-col:${bc}">${rp}%</span>` : "--", "#f4f6fa")); }
     if (items.includes("ping")) parts.push(seg("PING", "34 ms", "#34d399"));
     if (items.includes("fan")) { const r = [ovNum(t.fan1_rpm), ovNum(t.fan2_rpm)].filter(v => v); if (r.length) parts.push(seg("FAN", r.map(v => (v / 1000).toFixed(1) + "k").join(" · "), "#f4f6fa")); }
     if (items.includes("bat")) {
       const devs = (t.battery_devices || []).filter(d => !["battery", "laptop", "desktop"].includes(d.type) && ovNum(d.percent) != null);
-      const tags = devs.slice(0, 2).map(d => {
+      const iconFor = kind => {
+        if (kind === "headphone") return '<svg class="ovp-ico" viewBox="0 0 16 16"><path d="M3 9v3a1.5 1.5 0 0 0 3 0V9.5A1.5 1.5 0 0 0 4.5 8H3a5 5 0 0 1 10 0h-1.5A1.5 1.5 0 0 0 10 9.5V12a1.5 1.5 0 0 0 3 0V9"/></svg>';
+        if (kind === "mouse") return '<svg class="ovp-ico" viewBox="0 0 16 16"><rect x="4.5" y="2" width="7" height="12" rx="3.5"/><path d="M8 4.5v2.5"/></svg>';
+        if (kind === "keyboard") return '<svg class="ovp-ico" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 7h1m2 0h2m2 0h1M4.5 9.5h7"/></svg>';
+        return '<svg class="ovp-ico" viewBox="0 0 16 16"><path d="M4.5 4.5h7A2.8 2.8 0 0 1 14.3 7l.4 2.8a1.9 1.9 0 0 1-3.4 1.3L10 9.5H6l-1.3 1.6a1.9 1.9 0 0 1-3.4-1.3L1.7 7a2.8 2.8 0 0 1 2.8-2.5Z"/><path d="M4.5 7h2M5.5 6v2"/><circle cx="10.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="11.8" cy="7.8" r=".6" fill="currentColor"/></svg>';
+      };
+      const kindFor = d => {
         const dt = (d.type || "").toLowerCase(), nm = (d.name || "").toLowerCase();
-        const tag = dt === "gamepad" || /dualsense|dualshock|xbox|controller|gamepad|mando/.test(nm) ? (nm.includes("dualsense") ? "PS5" : "MANDO")
-          : dt === "headphone" || /head|auric|barracuda|arctis|cloud/.test(nm) ? "AURIC"
-          : dt === "mouse" ? "RATÓN" : dt === "keyboard" ? "TECL" : "DISP";
-        return `${tag} ${Math.round(ovNum(d.percent))}%`;
-      });
-      parts.push(seg("PERIF", tags.length ? tags.join(" · ") : "PS5 92% · AURIC 68%", "#34d399"));
+        if (dt === "gamepad" || /dualsense|dualshock|xbox|controller|gamepad|mando/.test(nm)) return "gamepad";
+        if (dt === "headphone" || /head|auric|barracuda|arctis|cloud/.test(nm)) return "headphone";
+        if (dt === "mouse") return "mouse";
+        if (dt === "keyboard") return "keyboard";
+        return "gamepad";
+      };
+      const list = devs.length ? devs.slice(0, 2).map(d => ({ k: kindFor(d), p: Math.round(ovNum(d.percent)) })) : [{ k: "gamepad", p: 92 }, { k: "headphone", p: 68 }];
+      const badges = list.map(x => `<span class="ovp-bat-item">${iconFor(x.k)}<b>${x.p}%</b></span>`).join('<span class="ovp-bat-sep"></span>');
+      parts.push(`<span class="ovp-seg ovp-bat-seg">${badges}</span>`);
     }
     if (items.includes("sys")) { const now = new Date(); parts.push(seg(t.on_battery && t.battery_pct != null ? "BAT" : "", t.on_battery && t.battery_pct != null ? `${t.battery_pct}%` : "", "#fbbf24", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)); }
     let strip = parts.join(hudStyle === "integrated" ? "" : '<span class="ovp-div"></span>') || `<span class="ovp-seg"><em>Sin datos</em></span>`;
     // en el estilo integrado lo normal va en blanco y solo se colorean las alertas
     if (hudStyle === "integrated") strip = strip.replaceAll("#34d399", "#f4f6fa");
     box.innerHTML = strip;
+    _fitOverlayPreview(box, scale, centered);
     return;
   }
   let html = "";
@@ -183,6 +193,19 @@ function renderOverlayPreview() {
   if (tiles.length % 2 === 1) tiles[tiles.length - 1] = tiles[tiles.length - 1].replace('class="ovp-tile', 'class="ovp-tile ovp-wide');
   if (tiles.length) html += `<div class="ovp-grid">${tiles.join("")}</div>`;
   box.innerHTML = html || `<div class="ovp-head"><span>Sin datos seleccionados</span></div>`;
+  _fitOverlayPreview(box, scale, centered);
+}
+
+// ajusta automaticamente la escala de la vista previa para que el hud completo quepa dentro del monitor
+function _fitOverlayPreview(box, baseScale, centered) {
+  const stage = box.parentElement;
+  if (!stage || !stage.clientWidth || !stage.clientHeight) return;
+  const maxW = stage.clientWidth * 0.94;
+  const maxH = stage.clientHeight * 0.90;
+  const fitW = box.scrollWidth > 0 ? maxW / box.scrollWidth : baseScale;
+  const fitH = box.scrollHeight > 0 ? maxH / box.scrollHeight : baseScale;
+  const eff = Math.max(0.45, Math.min(baseScale, fitW, fitH));
+  box.style.transform = `${centered ? "translateX(-50%) " : ""}scale(${eff.toFixed(3)})`;
 }
 
 function previewOverlayOpacity(val) {
@@ -337,7 +360,7 @@ function recordHotkey() {
 function toggleOverlayItem(item) {
   const items = new Set(overlayCfg.items || []);
   if (items.has(item)) items.delete(item); else items.add(item);
-  setOverlay({ items: ["fps", "ping", "cpu", "gpu", "vram", "ram", "fan", "sys"].filter(i => items.has(i)) });
+  setOverlay({ items: ["fps", "ping", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys"].filter(i => items.has(i)) });
 }
 
 // informe de ventiladores para equipos sin soporte

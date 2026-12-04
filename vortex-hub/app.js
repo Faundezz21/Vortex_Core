@@ -1060,7 +1060,6 @@ async function updateTelemetry() {
     // 6. dispositivos y bateria en \\\ dispositivos
     if (d.battery_devices) {
       updateBatteryDevices(d.battery_devices);
-      checkGamepadConnectivityToast(d.battery_devices);
     }
 
     // 7. buffer de grafica termica
@@ -1390,7 +1389,7 @@ window.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => splash.remove(), 380);
     }, 180);
   }
-  logConsole("VortexCore Hub v7.13.17 listo. Leyendo sensores...");
+  logConsole("VortexCore Hub v7.14.0 listo. Leyendo sensores...");
   initAllManualSliders();
   initManualFanCurve();
   loadManualPreset("mode1");
@@ -1411,69 +1410,13 @@ window.addEventListener("DOMContentLoaded", () => {
   setInterval(updateTelemetry, 500);
 });
 
-// animacion estilo ps5 al conectar o desconectar mandos
-let _ps5PadToastTimer = null;
-let _ps5PadLastToastKey = "";
-let _ps5PadLastToastAt = 0;
-let _knownBackendGamepads = null;
-
-function showGamepadConnectionToast(connected, name, subText) {
-  const el = document.getElementById("ps5-pad-toast");
-  const title = document.getElementById("ps5-pad-toast-title");
-  const sub = document.getElementById("ps5-pad-toast-sub");
-  if (!el || !title || !sub) return;
-  const cleanName = (name || "Mando inalámbrico").replace(/\s*\(STANDARD GAMEPAD.*?\)/i, "").trim();
-  const key = `${connected ? "1" : "0"}:${cleanName.toLowerCase().slice(0, 14)}`;
-  const now = Date.now();
-  if (key === _ps5PadLastToastKey && now - _ps5PadLastToastAt < 2500) return;
-  _ps5PadLastToastKey = key;
-  _ps5PadLastToastAt = now;
-
-  el.classList.toggle("is-off", !connected);
-  title.textContent = connected ? `${cleanName} conectado` : `${cleanName} desconectado`;
-  sub.textContent = subText || (connected ? "Perfil de LED y gatillos aplicado" : "Conexión finalizada");
-  el.hidden = false;
-  clearTimeout(_ps5PadToastTimer);
-  requestAnimationFrame(() => el.classList.add("show"));
-  _ps5PadToastTimer = setTimeout(() => {
-    el.classList.remove("show");
-    setTimeout(() => { if (!el.classList.contains("show")) el.hidden = true; }, 380);
-  }, 3400);
-}
-
-function checkGamepadConnectivityToast(devs) {
-  const pads = (devs || []).filter(d => d.type === "gamepad");
-  const currentMap = new Map(pads.map(d => [d.name || "Mando", d]));
-  if (_knownBackendGamepads === null) {
-    _knownBackendGamepads = currentMap;
-    return;
-  }
-  for (const [name, d] of currentMap) {
-    if (!_knownBackendGamepads.has(name)) {
-      const pct = typeof d.percent === "number" ? `Batería ${d.percent}% · LED aplicado` : "LED y perfil activos";
-      showGamepadConnectionToast(true, name, pct);
-    }
-  }
-  for (const [name] of _knownBackendGamepads) {
-    if (!currentMap.has(name)) {
-      showGamepadConnectionToast(false, name, "Se perdió la conexión del mando");
-    }
-  }
-  _knownBackendGamepads = currentMap;
-}
-
-window.addEventListener("gamepadconnected", (e) => {
-  const gp = e.gamepad;
-  const nm = (gp && gp.id) ? gp.id : "Mando";
-  showGamepadConnectionToast(true, nm, "Listo para jugar · LED aplicado");
+// refresca el estado al conectar o desconectar un mando (el aviso visual flota fuera de vortex)
+window.addEventListener("gamepadconnected", () => {
   updateTelemetry();
   if (typeof refreshDualSenseState === "function") refreshDualSenseState();
 });
 
-window.addEventListener("gamepaddisconnected", (e) => {
-  const gp = e.gamepad;
-  const nm = (gp && gp.id) ? gp.id : "Mando";
-  showGamepadConnectionToast(false, nm, "Mando desconectado");
+window.addEventListener("gamepaddisconnected", () => {
   updateTelemetry();
   if (typeof refreshDualSenseState === "function") refreshDualSenseState();
 });

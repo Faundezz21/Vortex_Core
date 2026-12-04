@@ -410,6 +410,9 @@ def read_bluetooth_devices():
             continue
         if not (status.value & 0x8):
             continue
+        is_conn = get_prop(node.value, ("83da6326-97a6-4088-9453-a1923f573b29", 15))
+        if is_conn is not None and int(is_conn) == 0:
+            continue
         container = get_prop(node.value, DEVPKEY_Device_ContainerId) or dev_id
         name = get_prop(node.value, DEVPKEY_Device_FriendlyName)
         battery = get_prop(node.value, DEVPKEY_Bluetooth_Battery)

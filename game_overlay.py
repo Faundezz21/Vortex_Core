@@ -326,6 +326,7 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
             ]
             if periphs:
                 parts = []
+                periph_items = []
                 min_pct = 100.0
                 for d in periphs[:3]:
                     pct_v = _num(d.get("percent"))
@@ -333,16 +334,23 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
                     dt = str(d.get("type") or "").lower()
                     nm = str(d.get("name") or "").lower()
                     if dt == "gamepad" or any(k in nm for k in ("dualsense", "dualshock", "xbox", "controller", "gamepad", "mando")):
+                        kind_key = "gamepad"
                         tag = "PS5" if ("dualsense" in nm or "dualshock" in nm) else ("XBOX" if "xbox" in nm else "MANDO")
                     elif dt == "headphone" or any(k in nm for k in ("headset", "headphone", "auric", "barracuda", "arctis", "cloud")):
+                        kind_key = "headphone"
                         tag = "AURIC"
                     elif dt == "mouse" or any(k in nm for k in ("mouse", "raton", "ratón")):
+                        kind_key = "mouse"
                         tag = "RATÓN"
                     elif dt == "keyboard" or any(k in nm for k in ("keyboard", "teclado")):
+                        kind_key = "keyboard"
                         tag = "TECL"
                     else:
+                        kind_key = "gamepad"
                         clean_nm = nm.replace("batería de ", "").replace("bateria de ", "").replace("battery ", "").strip()
                         tag = (clean_nm[:5] or "DISP").upper()
+                    item_col = C_HOT if pct_v < 20 else (C_WARN if pct_v < 40 else C_OK)
+                    periph_items.append({"kind": kind_key, "pct": int(round(pct_v)), "color": item_col})
                     parts.append(f"{tag} {pct_v:.0f}%")
                 col = C_HOT if min_pct < 20 else (C_WARN if min_pct < 40 else C_OK)
                 model["tiles"].append({
@@ -351,6 +359,7 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
                     "badge": (f"{min_pct:.0f}%", col),
                     "foot": " · ".join(parts[1:]) if len(parts) > 1 else "batería inalámbrica",
                     "compact": " · ".join(parts[:2]),
+                    "periphs": periph_items[:2],
                 })
         elif item == "sys":
             pct = _num(tel.get("battery_pct"))
@@ -616,21 +625,32 @@ def _paint_frame(p, width, height, opacity, radius):
     bg_alpha = int(min(245, 2.45 * opacity))
     border = _THEME.get("border", (255, 255, 255))
     bw = _THEME.get("border_w", 1.0) * (s if _THEME.get("border_w") else 1)
+    if radius > 2 * s and not _THEME.get("bevel"):
+        # contorno oscuro sutil para separar la capsula de fondos muy claros
+        p.round_rect(bw / 2, bw / 2, width - bw, height - bw, radius,
+                     stroke=_argb((0, 0, 0), 120), stroke_w=bw + 1.5 * s)
     p.round_rect(bw / 2, bw / 2, width - bw, height - bw, radius, fill=_argb(C_BG, bg_alpha),
                  stroke=_argb(border, _THEME.get("border_a", 34)), stroke_w=bw)
     if not _THEME.get("bevel") and not _THEME.get("topline") and radius > 2 * s:
         # brillo superior sutil estilo cristal ps5
-        p.rect(radius * 0.7, bw, width - radius * 1.4, max(1.0, s), _argb((255, 255, 255), 34))
+        p.rect(radius * 0.7, bw, width - radius * 1.4, max(1.0, s), _argb((255, 255, 255), 46))
     if _THEME.get("bevel"):
         # relieve interior estilo bloque
         p.round_rect(bw + 1.5 * s, bw + 1.5 * s, width - 2 * bw - 3 * s, height - 2 * bw - 3 * s, 0,
                      stroke=_argb((255, 255, 255), 45), stroke_w=max(1.0, s))
     if _THEME.get("topline"):
         p.rect(radius * 0.7, 0, width - radius * 1.4, max(1.5, 1.5 * s), _argb(_THEME["topline"], 210))
+    is_pill = radius * _THEME.get("radius", 1.0) > height * 0.3
+    sx = (6 if is_pill else 2) * s
+    sy = height * (0.30 if is_pill else 0.22)
+    sh = height * (0.40 if is_pill else 0.56)
     if _THEME.get("stripe"):
-        p.round_rect(2 * s, height * 0.22, 3 * s, height * 0.56, 1.5 * s, fill=_argb(_THEME["stripe"], 235))
+        p.round_rect(sx - 1 * s, sy - 1 * s, 5 * s, sh + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe"], 45))
+        p.round_rect(sx, sy, 3 * s, sh, 1.5 * s, fill=_argb(_THEME["stripe"], 240))
     if _THEME.get("stripe2"):
-        p.round_rect(width - 5 * s, height * 0.22, 3 * s, height * 0.56, 1.5 * s, fill=_argb(_THEME["stripe2"], 235))
+        rx = width - sx - 3 * s
+        p.round_rect(rx - 1 * s, sy - 1 * s, 5 * s, sh + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe2"], 45))
+        p.round_rect(rx, sy, 3 * s, sh, 1.5 * s, fill=_argb(_THEME["stripe2"], 240))
 
 
 
@@ -754,6 +774,24 @@ class _Painter:
         _gdip.GdipSetPenEndCap(pen, 2)
         _gdip.GdipDrawArc(self.g, pen, F(x), F(y), F(w), F(h), F(start), F(sweep))
         _gdip.GdipDeletePen(pen)
+
+    def poly(self, pts, fill=None, stroke=None, stroke_w=1.0, closed=True):
+        pf = [PointF(x, y) for x, y in pts]
+        if fill is not None:
+            arr = (PointF * len(pf))(*pf)
+            b = self._brush(fill)
+            _gdip.GdipFillPolygon(self.g, b, arr, len(pf), 0)
+            _gdip.GdipDeleteBrush(b)
+        if stroke is not None:
+            lpts = pf + ([pf[0]] if closed else [])
+            arr = (PointF * len(lpts))(*lpts)
+            pen = VP()
+            _gdip.GdipCreatePen1(stroke, F(stroke_w), UNIT_PIXEL, ctypes.byref(pen))
+            _gdip.GdipSetPenLineJoin(pen, 2)
+            _gdip.GdipSetPenStartCap(pen, 2)
+            _gdip.GdipSetPenEndCap(pen, 2)
+            _gdip.GdipDrawLines(self.g, pen, arr, len(lpts))
+            _gdip.GdipDeletePen(pen)
 
     def area_chart(self, values, x, y, w, h, color):
         if len(values) < 2:
@@ -932,7 +970,7 @@ def compact_segments(model: dict) -> list:
                 seg += [label("BAT"), (f" {t['battery']:.0f}%", 11.5, True, t["badge"][1], False)]
             seg.append((("   " if seg else "") + t["main"], 11, False, C_MUTED, False))
             segs.append(seg)
-        elif t["kind"] == "ping":
+        elif t["kind"] == "ping" and t["main"] != "--":
             segs.append([label("PING"), (" " + t["main"], 11.5, True, t["main_color"], False)])
         elif t["kind"] == "fans":
             rpms = " · ".join(f"{rpm / 1000:.1f}k" for _, rpm in t["fans"])
@@ -949,39 +987,149 @@ def _run_font(p, size, bold):
 PILL_PAD = 6
 
 
-def compact_width(p, segs) -> int:
+def _model_periphs(model: dict | None) -> list:
+    if not model:
+        return []
+    for t in model.get("tiles") or []:
+        if t.get("id") == "bat":
+            return t.get("periphs") or []
+    return []
+
+
+# dibuja iconos vectoriales limpios (mando, auriculares, raton, teclado) en la barra
+def _paint_periph_icon(p, kind: str, x: float, cy: float, color_argb: int) -> float:
     s = p.s
-    total = 12 * s * 2 + max(0, len(segs) - 1) * 21 * s
+    w = 14 * s
+    sw = max(1.15, 1.15 * s)
+    fill_argb = (color_argb & 0x00FFFFFF) | (38 << 24)
+    if kind == "headphone":
+        p.arc(x + 1.8 * s, cy - 5.2 * s, 10.4 * s, 9.2 * s, 185, 170, color_argb, sw)
+        p.round_rect(x + 1.0 * s, cy - 0.8 * s, 2.8 * s, 5.4 * s, 1.4 * s, fill=fill_argb, stroke=color_argb, stroke_w=sw * 0.9)
+        p.round_rect(x + 10.2 * s, cy - 0.8 * s, 2.8 * s, 5.4 * s, 1.4 * s, fill=fill_argb, stroke=color_argb, stroke_w=sw * 0.9)
+        p.poly([(x + 2.4 * s, cy + 4.4 * s), (x + 5.0 * s, cy + 5.2 * s)], stroke=color_argb, stroke_w=max(1.0, s), closed=False)
+    elif kind == "mouse":
+        p.round_rect(x + 3.2 * s, cy - 5.5 * s, 7.6 * s, 11 * s, 3.8 * s, fill=fill_argb, stroke=color_argb, stroke_w=sw)
+        p.poly([(x + 3.5 * s, cy - 1.5 * s), (x + 10.5 * s, cy - 1.5 * s)], stroke=color_argb, stroke_w=max(0.9, 0.9 * s), closed=False)
+        p.round_rect(x + 6.2 * s, cy - 4.0 * s, 1.6 * s, 2.8 * s, 0.8 * s, fill=color_argb)
+    elif kind == "keyboard":
+        p.round_rect(x + 0.5 * s, cy - 4.2 * s, 13 * s, 8.4 * s, 1.8 * s, fill=fill_argb, stroke=color_argb, stroke_w=sw)
+        for kx in (2.5, 5.0, 7.5, 10.0):
+            p.rect(x + kx * s, cy - 2.0 * s, 1.5 * s, max(1.1, 1.1 * s), color_argb)
+        p.rect(x + 3.5 * s, cy + 1.3 * s, 7 * s, max(1.1, 1.1 * s), color_argb)
+    else:
+        body = [
+            (x + 3.5 * s, cy - 4.0 * s), (x + 10.5 * s, cy - 4.0 * s),
+            (x + 12.2 * s, cy - 3.3 * s), (x + 13.5 * s, cy + 0.6 * s),
+            (x + 13.0 * s, cy + 3.9 * s), (x + 11.4 * s, cy + 4.5 * s),
+            (x + 9.6 * s, cy + 2.0 * s), (x + 4.4 * s, cy + 2.0 * s),
+            (x + 2.6 * s, cy + 4.5 * s), (x + 1.0 * s, cy + 3.9 * s),
+            (x + 0.5 * s, cy + 0.6 * s), (x + 1.8 * s, cy - 3.3 * s),
+        ]
+        p.poly(body, fill=fill_argb, stroke=color_argb, stroke_w=sw, closed=True)
+        # cruceta izquierda
+        p.poly([(x + 3.0 * s, cy - 1.1 * s), (x + 5.4 * s, cy - 1.1 * s)], stroke=color_argb, stroke_w=max(1.0, 1.05 * s), closed=False)
+        p.poly([(x + 4.2 * s, cy - 2.3 * s), (x + 4.2 * s, cy + 0.1 * s)], stroke=color_argb, stroke_w=max(1.0, 1.05 * s), closed=False)
+        # botones derechos
+        p.round_rect(x + 9.2 * s, cy - 2.4 * s, 1.4 * s, 1.4 * s, 0.7 * s, fill=color_argb)
+        p.round_rect(x + 10.5 * s, cy - 1.1 * s, 1.4 * s, 1.4 * s, 0.7 * s, fill=color_argb)
+    return w
+
+
+def _periphs_strip_width(p, periphs: list, font_fn) -> float:
+    s = p.s
+    total = 0.0
+    for idx, item in enumerate(periphs):
+        if idx:
+            total += 12.5 * s
+        total += 18 * s + p.measure(f"{item['pct']}%", font_fn(p, 11.5, True))[0]
+    return total
+
+
+def _compact_pad_x(s: float) -> float:
+    return (16 if (_THEME.get("stripe") or _THEME.get("stripe2")) else 14) * s
+
+
+def compact_width(p, segs, model: dict | None = None) -> int:
+    s = p.s
+    periphs = _model_periphs(model)
+    total = _compact_pad_x(s) * 2 + max(0, len(segs) - 1) * 19 * s
     for seg in segs:
+        if periphs and seg and seg[0][0] == "PERIF":
+            total += _periphs_strip_width(p, periphs, _run_font)
+            continue
         for text, size, bold, _, pill in seg:
             total += p.measure(text, _run_font(p, size, bold))[0] + (PILL_PAD * 2 + 4) * s * pill
-    return int(round(total + 2 * s))
+    return int(round(total))
 
 
-def paint_compact(p, segs, width: int, height: int, opacity: int):
+def _tile_ring_map(model: dict | None) -> dict[str, float]:
+    out = {}
+    for t in (model or {}).get("tiles") or []:
+        tid = t.get("id")
+        if tid in ("vram", "ram") and t.get("ring") is not None:
+            out[tid.upper()] = max(0.0, min(1.0, float(t["ring"])))
+    return out
+
+
+def paint_compact(p, segs, width: int, height: int, opacity: int, model: dict | None = None):
     s = p.s
+    periphs = _model_periphs(model)
+    rings = _tile_ring_map(model)
     _paint_frame(p, width, height, opacity, (height - 1) / 2)
-    x = 13 * s
+    x = _compact_pad_x(s)
     for i, seg in enumerate(segs):
         if i:
             # punto separador sutil estilo consola en lugar de barra vertical tosca
-            p.round_rect(x + 9 * s, height / 2 - 1.5 * s, 3 * s, 3 * s, 1.5 * s, _argb((255, 255, 255), 55))
-            x += 21 * s
-        for text, size, bold, color, pill in seg:
+            p.round_rect(x + 8.25 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb((255, 255, 255), 85))
+            x += 19 * s
+        if periphs and seg and seg[0][0] == "PERIF":
+            for idx, item in enumerate(periphs):
+                if idx:
+                    p.round_rect(x + 5 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb((255, 255, 255), 70))
+                    x += 12.5 * s
+                ic_w = _paint_periph_icon(p, item["kind"], x, height / 2, _argb(item["color"]))
+                x += ic_w + 4 * s
+                f_pct = _run_font(p, 11.5, True)
+                txt = f"{item['pct']}%"
+                _, th = p.measure(txt, f_pct)
+                x += p.text(txt, f_pct, _argb(item["color"]), x, (height - th) / 2)
+            continue
+        seg_label = seg[0][0] if seg else ""
+        val_x0 = None
+        for idx, (text, size, bold, color, pill) in enumerate(seg):
             f = _run_font(p, size, bold)
             w, h = p.measure(text, f)
-            # alinea las etiquetas chicas con la linea base de los numeros grandes
-            dy = (size * 0.22 * s) if size < 12 else 0
+            # solo etiquetas y unidades chicas bajan levemente; valores principales quedan centrados en la barra
+            dy = (0.8 * s) if size <= 9.5 else 0
             if pill:
-                # pastilla suave sin borde grueso para lectura limpia
+                # pastilla suave con realce termico si entra en alerta
                 x += 4 * s
-                ph = height * 0.60
-                p.round_rect(x, (height - ph) / 2, w + PILL_PAD * 2 * s, ph, ph / 2,
-                             fill=_argb(color, 36), stroke=_argb(color, 65), stroke_w=max(0.75, 0.75 * s))
+                ph = height * 0.56
+                pw = w + PILL_PAD * 2 * s
+                py = (height - ph) / 2
+                hot_alert = color in (C_WARN, C_HOT)
+                if hot_alert:
+                    p.round_rect(x - 1 * s, py - 1 * s, pw + 2 * s, ph + 2 * s, (ph + 2 * s) / 2,
+                                 stroke=_argb(color, 55), stroke_w=max(1.5, 1.8 * s))
+                p.round_rect(x, py, pw, ph, ph / 2,
+                             fill=_argb(color, 52 if hot_alert else 34),
+                             stroke=_argb(color, 165 if hot_alert else 85),
+                             stroke_w=max(0.85, (1.1 if hot_alert else 0.85) * s))
                 p.text(text, f, _argb(color), x + PILL_PAD * s, (height - h) / 2)
-                x += w + PILL_PAD * 2 * s
+                x += pw
             else:
+                if idx == 1 and seg_label in rings:
+                    val_x0 = x + 3 * s
                 x += p.text(text, f, _argb(color), x, (height - h) / 2 + dy)
+        if seg_label in rings and val_x0 is not None and x - val_x0 >= 8 * s:
+            frac = rings[seg_label]
+            bar_w = x - val_x0
+            bar_h = max(1.5, 1.6 * s)
+            bar_y = height - 4.2 * s
+            bar_col = C_HOT if frac >= 0.90 else (C_WARN if frac >= 0.78 else _THEME.get("accent", C_ACCENT))
+            p.round_rect(val_x0, bar_y, bar_w, bar_h, bar_h / 2, fill=_argb((255, 255, 255), 28))
+            if frac > 0.02:
+                p.round_rect(val_x0, bar_y, max(bar_h, bar_w * frac), bar_h, bar_h / 2, fill=_argb(bar_col, 220))
 
 
 INTEG_H = 24
@@ -1022,13 +1170,10 @@ def integrated_segments(model: dict) -> list:
                 seg += [label("BAT"), (f" {t['battery']:.0f}%", 11.5, True, t["badge"][1])]
             seg.append((("  " if seg else "") + t["main"], 10.5, False, C_MUTED))
             segs.append(seg)
-        elif t["kind"] == "ping":
+        elif t["kind"] == "ping" and t["main"] != "--":
             main = t["main"]
-            if main == "--":
-                segs.append([label("PING"), (" --", 11.5, True, C_MUTED)])
-            else:
-                color = _alert(t["badge"][1]) if t.get("badge") else C_TEXT
-                segs.append([label("PING"), (" " + main.replace(" ms", ""), 12.5, True, color), (" ms", 9, False, C_MUTED)])
+            color = _alert(t["badge"][1]) if t.get("badge") else C_TEXT
+            segs.append([label("PING"), (" " + main.replace(" ms", ""), 12.5, True, color), (" ms", 9, False, C_MUTED)])
         elif t["kind"] == "fans":
             rpms = "·".join(f"{rpm / 1000:.1f}k" for _, rpm in t["fans"])
             segs.append([label("FAN"), (" " + rpms, 10.5, False, C_MUTED)])
@@ -1039,16 +1184,21 @@ def _integ_font(p, size, bold):
     return p.font(size, bold, "Segoe UI Semibold" if bold else "Segoe UI")
 
 
-def integrated_width(p, segs) -> int:
+def integrated_width(p, segs, model: dict | None = None) -> int:
     s = p.s
+    periphs = _model_periphs(model)
     total = 9 * s * 2 + max(0, len(segs) - 1) * INTEG_GAP * s
     for seg in segs:
+        if periphs and seg and seg[0][0] == "PERIF":
+            total += _periphs_strip_width(p, periphs, _integ_font)
+            continue
         total += sum(p.measure(text, _integ_font(p, size, bold))[0] for text, size, bold, _ in seg)
     return int(round(total + 4 * s))
 
 
-def paint_integrated(p, segs, width: int, height: int, opacity: int):
+def paint_integrated(p, segs, width: int, height: int, opacity: int, model: dict | None = None):
     s = p.s
+    periphs = _model_periphs(model)
     # velo oscuro muy suave y sin borde, solo para que el texto se lea sobre fondos claros
     veil = int(max(0, opacity - 30) / 70 * 75)
     if veil:
@@ -1057,6 +1207,20 @@ def paint_integrated(p, segs, width: int, height: int, opacity: int):
     for i, seg in enumerate(segs):
         if i:
             x += INTEG_GAP * s
+        if periphs and seg and seg[0][0] == "PERIF":
+            for idx, item in enumerate(periphs):
+                if idx:
+                    p.round_rect(x + 5 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb(C_TEXT, 145))
+                    x += 12.5 * s
+                col = _alert(item["color"])
+                ic_w = _paint_periph_icon(p, item["kind"], x, height / 2, _argb(col, 235))
+                x += ic_w + 4 * s
+                f_pct = _integ_font(p, 11.5, True)
+                txt = f"{item['pct']}%"
+                w, h = p.measure(txt, f_pct)
+                p.text_hud(txt, 11.5, True, _argb(col, 255), x, (height - h) / 2)
+                x += w
+            continue
         for text, size, bold, color in seg:
             f = _integ_font(p, size, bold)
             w, h = p.measure(text, f)
@@ -1157,10 +1321,8 @@ def paint_pad_toast(p, toast: dict, width: int, height: int):
                  stroke=_argb(accent, 140), stroke_w=max(1.0, s))
     cx = ic_x + ic_d / 2
     cy = ic_y + ic_d / 2
-    # cuerpo estilizado de mando dentro del circulo
-    p.round_rect(cx - 8.5 * s, cy - 4.5 * s, 17 * s, 9 * s, 4.2 * s, stroke=_argb(accent, 245), stroke_w=max(1.4, 1.4 * s))
-    p.round_rect(cx - 5 * s, cy - 1 * s, 2.2 * s, 2.2 * s, 1.1 * s, fill=_argb(accent, 245))
-    p.round_rect(cx + 2.8 * s, cy - 1 * s, 2.2 * s, 2.2 * s, 1.1 * s, fill=_argb(accent, 245))
+    # icono estilizado de mando dentro del circulo
+    _paint_periph_icon(p, "gamepad", cx - 7 * s, cy, _argb(accent, 245))
 
     # titulo y subtitulo con bateria
     raw_name = str(toast.get("name") or "Mando").strip()
@@ -1396,7 +1558,7 @@ class GameOverlay:
         _gdip.GdipSetTextRenderingHint(g, 4)
         painter = _Painter(g, s)
         try:
-            return width_fn(painter, self._segs)
+            return width_fn(painter, self._segs, self.model)
         finally:
             painter.close()
             _gdip.GdipDeleteGraphics(g)
@@ -1424,9 +1586,9 @@ class GameOverlay:
             painter = _Painter(g, s)
             try:
                 if self.config.get("style") == "integrated":
-                    paint_integrated(painter, self._segs, width, height, self.config["opacity"])
+                    paint_integrated(painter, self._segs, width, height, self.config["opacity"], self.model)
                 elif self.config.get("style") == "compact":
-                    paint_compact(painter, self._segs, width, height, self.config["opacity"])
+                    paint_compact(painter, self._segs, width, height, self.config["opacity"], self.model)
                 else:
                     paint_model(painter, self.model, width, height, self.config["opacity"])
             finally:
