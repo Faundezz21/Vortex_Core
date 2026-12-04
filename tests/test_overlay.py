@@ -186,6 +186,10 @@ class OverlayRowsTests(unittest.TestCase):
         self.assertEqual(segs[1][1][3:], (game_overlay.C_HOT, True))
         self.assertEqual(segs[5][1][3], game_overlay.C_HOT)
         self.assertEqual(segs[7][1][3], game_overlay.C_HOT)
+        # sin partida activa (ping "--"), PING se oculta en compacto e integrado
+        no_ping_model = game_overlay.build_model(tel, fps, ["fps", "ping"], net=None)
+        self.assertEqual(["".join(r[0] for r in seg) for seg in game_overlay.compact_segments(no_ping_model)], ["144 FPS  6.9ms"])
+        self.assertEqual(["".join(r[0] for r in seg) for seg in game_overlay.integrated_segments(no_ping_model)], ["144 FPS"])
 
     def test_integrated_only_colors_alerts(self):
         fps = {"fps": 144, "frametime_ms": 6.9, "low1_fps": 101, "app": "x.exe"}

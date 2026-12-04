@@ -167,6 +167,25 @@ class DualSenseBridgeTests(unittest.TestCase):
         self.assertEqual(patch_cfg["player_leds"], "three")
         self.assertTrue(patch_cfg["mic_mute"])
 
+    def test_idle_dim_and_activity_wakeup(self):
+        self.assertFalse(dualsense_bridge.is_live_active(None))
+        self.assertFalse(dualsense_bridge.is_live_active({"buttons": {"cross": False}, "l2": 0.0, "r2": 0.0, "lx_eff": 0.05}))
+        self.assertTrue(dualsense_bridge.is_live_active({"buttons": {"cross": True}, "l2": 0.0, "r2": 0.0}))
+        self.assertTrue(dualsense_bridge.is_live_active({"buttons": {}, "l2": 0.5, "r2": 0.0}))
+        self.assertTrue(dualsense_bridge.is_live_active({"buttons": {}, "lx_eff": 0.35}))
+
+        br = dualsense_bridge.DualSenseBridge.__new__(dualsense_bridge.DualSenseBridge)
+        br.idle_timeout = 5
+        br._idle_dimmed = True
+        br._led_dirty = False
+        br._last_activity_t = 0.0
+        applied = []
+        br._apply_leds_now = lambda force_reset=False: applied.append(force_reset)
+        br._track_activity({"buttons": {"cross": True}})
+        self.assertFalse(br._idle_dimmed)
+        self.assertGreater(br._last_activity_t, 0.0)
+        self.assertEqual(applied, [False])
+
 
 class LowBatteryAlertTests(unittest.TestCase):
     def test_notifies_once_and_resets_after_charge(self):

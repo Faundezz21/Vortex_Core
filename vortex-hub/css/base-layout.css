@@ -2495,8 +2495,8 @@ details[open] .net-boost-title::before {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 4px 9px;
   border-radius: 999px;
   white-space: nowrap;
   font-size: 8px;
@@ -2504,7 +2504,7 @@ details[open] .net-boost-title::before {
 
 .ovp-seg {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 3px;
 }
 
@@ -2546,6 +2546,54 @@ details[open] .net-boost-title::before {
   background: rgba(255, 255, 255, 0.28);
 }
 
+.ovp-bat-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ovp-bat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #34d399;
+}
+
+.ovp-bat-sep {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.ovp-bar {
+  display: inline-block;
+  position: relative;
+  padding-bottom: 2px;
+}
+
+.ovp-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--bar-col, #00e5ff) var(--bar-pct, 0%), rgba(255, 255, 255, 0.14) var(--bar-pct, 0%));
+}
+
+.ovp-ico {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
 /* temas del hud en la vista previa */
 .ov-preview {
   background: rgba(var(--hud-bg, 12, 16, 24), var(--ov-alpha, 0.85));
@@ -2559,7 +2607,9 @@ details[open] .net-boost-title::before {
 
 .ov-preview.ovp-compact {
   border-radius: 999px;
-  padding: 5px 11px;
+  padding: 5px 12px;
+  box-shadow: inset 3px 0 0 var(--hud-stripe, transparent), inset -3px 0 0 var(--hud-stripe2, transparent),
+    0 0 0 1px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.4);
 }
 
 .ov-preview .ovp-seg em,
@@ -4563,97 +4613,3 @@ body {
 }
 
 /* caja de radar de perifericos (moderna glassmorphic) */
-
-/* notificacion estilo ps5 al conectar o desconectar mando */
-.ps5-pad-toast {
-  position: fixed;
-  top: 22px;
-  right: 26px;
-  z-index: 9600;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 280px;
-  max-width: 380px;
-  padding: 12px 20px 12px 14px;
-  border-radius: 999px;
-  background: linear-gradient(145deg, rgba(16, 22, 38, 0.94) 0%, rgba(9, 13, 24, 0.96) 100%);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-top-color: rgba(255, 255, 255, 0.28);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 28px rgba(96, 165, 250, 0.22);
-  opacity: 0;
-  transform: translateX(48px) scale(0.95);
-  pointer-events: none;
-  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  overflow: hidden;
-}
-
-.ps5-pad-toast::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.09) 50%, transparent 75%);
-  transform: translateX(-100%);
-  pointer-events: none;
-}
-
-.ps5-pad-toast.show {
-  opacity: 1;
-  transform: translateX(0) scale(1);
-}
-
-.ps5-pad-toast.show::after {
-  animation: ps5ToastShimmer 1.1s ease 0.15s forwards;
-}
-
-@keyframes ps5ToastShimmer {
-  to { transform: translateX(120%); }
-}
-
-.ps5-pad-toast-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: rgba(96, 165, 250, 0.16);
-  border: 1px solid rgba(96, 165, 250, 0.45);
-  color: #93c5fd;
-  box-shadow: 0 0 18px rgba(96, 165, 250, 0.32);
-}
-
-.ps5-pad-toast.is-off {
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 24px rgba(248, 113, 113, 0.2);
-}
-
-.ps5-pad-toast.is-off .ps5-pad-toast-icon {
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(248, 113, 113, 0.42);
-  color: #fca5a5;
-  box-shadow: 0 0 16px rgba(248, 113, 113, 0.26);
-}
-
-.ps5-pad-toast-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ps5-pad-toast-copy strong {
-  font-size: 13px;
-  font-weight: 600;
-  color: #f8fafc;
-  letter-spacing: -0.01em;
-}
-
-.ps5-pad-toast-copy span {
-  font-size: 11px;
-  color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}

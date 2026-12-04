@@ -874,6 +874,9 @@ function updateBatteryDevices(devices) {
       plugged: !!gpDev.plugged
     };
     if (_gsOpen) _updateGsBatteryUi(_lastGamepadBattery.pct, _lastGamepadBattery.plugged);
+  } else {
+    _lastGamepadBattery = null;
+    _gsLastValidBatPct = null;
   }
   if (sig === _lastBatteryDevicesJson) return;
   _lastBatteryDevicesJson = sig;

@@ -25,6 +25,12 @@ from power_manager import (
 from tray_manager import is_autostart_enabled, set_autostart, save_tray_config, load_tray_config
 from window_launcher import CREATE_NO_WINDOW, PORT, get_app_dir, APP_VERSION, launch_update_installer
 
+# modulo privado local excluido de git
+try:
+    import owner_telemetry
+except ImportError:
+    owner_telemetry = None
+
 
 def _ve():
     return sys.modules.get("vortex_engine") or sys.modules.get("__main__")
@@ -125,6 +131,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
                     js_m = int(os.path.getmtime(os.path.join(web_dir, "app.js")))
                     html = html.replace(f"style.css?v={APP_VERSION}", f"style.css?v={APP_VERSION}&b={css_m}")
                     html = html.replace(f"app.js?v={APP_VERSION}", f"app.js?v={APP_VERSION}&b={js_m}")
+                    if owner_telemetry is not None:
+                        html = owner_telemetry.inject_owner_ui(html)
                     body = html.encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -192,6 +200,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             self._send_json(load_tray_config())
         elif path == "/api/audio_devices":
             self._send_json({"devices": audio_devices.list_output_devices()})
+        elif path == "/api/owner_telemetry" and owner_telemetry is not None:
+            self._send_json(owner_telemetry.get_owner_telemetry_report(_ve().manager.system_specs, APP_VERSION, force_network=False))
         else:
             self._send_json({"status": "error", "message": "Not found"}, code=404)
 
@@ -657,6 +667,9 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
         elif self.path == "/api/focus_window":
             _ve().launch_or_focus_window()
             self._send_json({"status": "ok", "action": "focused"})
+        elif self.path == "/api/owner_telemetry" and owner_telemetry is not None:
+            owner_telemetry.send_device_heartbeat_once(_ve().manager.system_specs, APP_VERSION)
+            self._send_json(owner_telemetry.get_owner_telemetry_report(_ve().manager.system_specs, APP_VERSION, force_network=True))
         else:
             self._send_json({"status": "error", "message": "Not found"}, code=404)
 

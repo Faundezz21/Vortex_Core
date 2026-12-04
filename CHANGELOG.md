@@ -1,5 +1,91 @@
 # Changelog
 
+## 7.14.0
+
+### Rediseño del HUD en juego, iconos vectoriales y estabilidad de periféricos
+- **HUD en juego simétrico y renovado (`game_overlay.py`):** alineación vertical centrada de todas las métricas, márgenes izquierdo/derecho idénticos, bandas laterales con halo LED suave, contorno oscuro de contraste sobre fondos claros, ocultamiento automático de `PING --` sin partida activa, micro-barras de carga en `VRAM` y `RAM`, y realce térmico en pastillas de alerta (`>= 80°C`).
+- **Iconos vectoriales limpios (`game_overlay.py`, `system-tabs.js`):** siluetas vectoriales renovadas para mando, audífonos con micrófono, mouse y teclado tanto en el HUD como en el toast de conexión del mando, con vista previa sincronizada en VortexCore Hub.
+- **Periféricos y DualSense (`gamepad-studio.js`, `dualsense_bridge.py`, `hw_sensors.py`):** limpieza automática del estado/caché al apagar o desconectar el mando, validación real de conexión Bluetooth (`DEVPKEY_Device_IsConnected`) y activación completa del chip `Batería periféricos` en el overlay.
+- **Telemetría anónima de equipos (`owner_telemetry.py`, `http_server.py`, `vortex_engine.py`):** registro anónimo de modelos de equipo, GPU/CPU y versión activa.
+
+## 7.13.32
+
+### Rediseño simétrico del HUD en juego e iconos vectoriales
+- **Simetría y alineación del overlay (`game_overlay.py`):** se corrigió el centrado vertical de todos los valores en la barra compacta, se igualaron los márgenes izquierdo/derecho y se insetaron las bandas laterales (`stripe` / `stripe2`) con halo LED suave para que no choquen con las esquinas redondeadas.
+- **Iconos vectoriales renovados (`game_overlay.py`):** nuevas siluetas vectoriales para mando, audífonos con micrófono, mouse y teclado (tanto en el HUD como en el toast de conexión del mando), con separadores centrados.
+- **Telemetría más limpia y legible (`game_overlay.py`, `system-tabs.js`, `base-layout.css`):** se oculta `PING --` cuando no hay partida activa, se añaden micro-barras de carga en `VRAM` y `RAM`, realce térmico en pastillas de alerta (`>= 80°C`), contorno oscuro de contraste sobre fondos claros y vista previa sincronizada en VortexCore Hub.
+
+## 7.13.31
+
+### Limpieza de control Bluetooth en Periféricos
+- **Eliminado el interruptor de Bluetooth (`index.html`, `base-layout.css`, `app.js`, `http_server.py`, `system_maintenance.py`):** se retiró por completo el botón `BT` y las rutas `/api/bluetooth` de VortexCore para no interferir con el controlador Bluetooth de Windows.
+
+## 7.13.30
+
+### Control directo nativo de Bluetooth vía `BthRadioMedia.dll`
+- **Encendido y apagado directo en ~22 ms (`system_maintenance.py`, `http_server.py`, `app.js`):** implementado el cliente COM nativo de Windows (`IMediaRadioManager` / `IRadioInstance::SetRadioState` en `BthRadioMedia.dll`), el mismo motor C++ que usa el panel rápido de Windows 11, sin invocar PowerShell ni deshabilitar dispositivos PnP, detectando además cuando el chip MediaTek requiere un reinicio eléctrico EC.
+
+## 7.13.29
+
+### Indicador y acceso rápido seguro a Bluetooth
+- **Sin bloqueo del driver MediaTek (`system_maintenance.py`, `http_server.py`, `app.js`):** se reemplazó `WinRT SetStateAsync` (que provocaba `CM_PROB_FAILED_POST_START` en adaptadores MediaTek MT7921) por lectura instantánea vía `bthprops.cpl` (`BluetoothFindFirstRadio`) y apertura directa de `ms-settings:bluetooth` al pulsar el botón `BT`.
+
+## 7.13.28
+
+### Recuperación completa del adaptador Bluetooth desde el botón `BT`
+- **Botón `BT` siempre habilitado para recuperación (`app.js`, `system_maintenance.py`):** si el adaptador Bluetooth arrancó en error (`CM_PROB_FAILED_POST_START`), el botón `BT` permanece habilitado para poder pulsarlo y disparar el reinicio automático del dispositivo (`pnputil /restart-device` + `Disable-PnpDevice`/`Enable-PnpDevice`).
+
+## 7.13.27
+
+### Recuperación automática del adaptador Bluetooth
+- **Reinicio automático si el adaptador entra en error (`system_maintenance.py`):** al intentar activar Bluetooth si Windows reporta `NONE` (por ejemplo tras `CM_PROB_FAILED_POST_START` en adaptadores MediaTek), VortexCore reinicia automáticamente el dispositivo Bluetooth en error mediante `pnputil /restart-device` y reintenta encenderlo.
+
+## 7.13.26
+
+### Respuesta más rápida del botón Bluetooth
+- **Sin carga pesada de `WindowsRuntime` (`system_maintenance.py`, `app.js`):** se eliminó la reflexión lenta de `AsTask` en PowerShell y se aplicó actualización visual inmediata al pulsar el botón `BT`.
+
+## 7.13.25
+
+### Corrección de mando conectado en falso y rediseño del botón Bluetooth
+- **Estado real del mando (`gamepad-studio.js`, `dualsense_bridge.py`, `hw_sensors.py`):** se limpia `_lastGamepadBattery` y `_ds_cache` al desconectar el mando y se valida `DEVPKEY_Device_IsConnected` en nodos Bluetooth para evitar que aparezca "Mando conectado" cuando el mando está apagado.
+- **Botón Bluetooth estable y estilo PS5 (`index.html`, `base-layout.css`, `app.js`, `system_maintenance.py`):** el botón ya no desaparece ante consultas lentas de PowerShell y adopta la cápsula blanca de alto contraste con punto indicador de Vortex.
+
+## 7.13.24
+
+### Control rápido de Bluetooth en Periféricos
+- **Botón `BT ON` / `BT OFF` (`index.html`, `app.js`, `system_maintenance.py`, `http_server.py`):** interruptor directo en la cabecera de la sección lateral **Periféricos** para activar o desactivar el Bluetooth de Windows al instante mediante la API WinRT `Windows.Devices.Radios.Radio`.
+
+## 7.13.23
+
+### Activación de Batería periféricos en el overlay
+- **Chip `Batería periféricos` (`system-tabs.js`):** añadido `"bat"` a la lista permitida de `toggleOverlayItem()`, permitiendo activar y desactivar la batería de periféricos en el overlay en juego sin descartarse al guardar.
+
+## 7.13.22
+
+### Vista previa del HUD completa sin recortes
+- **Escala automática en el monitor 16:9 (`system-tabs.js`):** la vista previa en vivo (`_fitOverlayPreview`) ajusta dinámicamente su escala para que toda la barra o tarjetas del HUD quepan completas dentro del marco 16:9 sin recortarse en los bordes cuando hay muchas métricas activas.
+
+## 7.13.21
+
+### Cierre completo desde la bandeja del sistema
+- **Cierre real de la ventana y barra de tareas (`window_launcher.py`, `vortex_engine.py`):** al salir de VortexCore desde los iconos ocultos (`Salir de VortexCore`), se cierra ahora correctamente toda ventana y proceso de Edge asociado al perfil de VortexCore Hub (`close_all_suite_windows`), corrigiendo el fallo por el que seguía abierto en la barra de tareas.
+
+## 7.13.20
+
+### Notificación de mando solo flotante externa
+- **Sin duplicado dentro de Vortex (`index.html`, `app.js`, `base-layout.css`):** se quitó el banner interno de conexión/desconexión de mandos dentro de la ventana de VortexCore, dejando únicamente la notificación flotante nativa estilo PS5 fuera de la aplicación (`VCH_PadToast`).
+
+## 7.13.19
+
+### Reactivación automática de LEDs tras reposo del mando
+- **Actividad real y despertar de LEDs (`dualsense_bridge.py`):** se registra la actividad real de botones, gatillos y sticks para reiniciar el temporizador de reposo (`idle_timeout`) y volver a encender automáticamente el color LED configurado en cuanto vuelves a tocar el mando tras haberse apagado por inactividad.
+
+## 7.13.18
+
+### Iconos de periféricos en el Hub y overlay
+- **Iconos limpios en lugar de texto (`system-tabs.js`, `game_overlay.py`):** la batería de mando, auriculares, ratón y teclado ahora se muestra con iconos vectoriales minimalistas junto al porcentaje en la barra del overlay y su vista previa en el Hub, en vez de las siglas `PS5` / `AURIC`.
+
 ## 7.13.17
 
 ### Aviso estilo PS5 en juego al conectar o desconectar el mando

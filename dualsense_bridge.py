@@ -760,6 +760,20 @@ def parse_dualsense_live_state(data: bytes, deadzone_pct: int = 0) -> dict | Non
     }
 
 
+def is_live_active(live: dict | None) -> bool:
+    """Devuelve True si hay botones presionados, gatillos o movimiento real de sticks."""
+    if not live:
+        return False
+    if any((live.get("buttons") or {}).values()):
+        return True
+    if float(live.get("l2") or 0.0) > 0.1 or float(live.get("r2") or 0.0) > 0.1:
+        return True
+    for k in ("lx_eff", "ly_eff", "rx_eff", "ry_eff"):
+        if abs(float(live.get(k) or 0.0)) > 0.12:
+            return True
+    return False
+
+
 def send_dualsense_bt_led(bt_path: str, r: int, g: int, b: int, mic_mute: bool = False,
                           player_leds: str = "center", force_reset: bool = False,
                           trigger_l2_mode: str = "off", trigger_r2_mode: str = "off",
@@ -1039,6 +1053,17 @@ class DualSenseBridge:
         self._last_led_rgb = rgb
         self._led_dirty = False
 
+    def _track_activity(self, live: dict | None) -> None:
+        # registra actividad real del mando y despierta los leds si estaban atenuados por reposo
+        if is_live_active(live):
+            self._last_activity_t = time.monotonic()
+            if self._idle_dimmed:
+                self._idle_dimmed = False
+                self._led_dirty = True
+                self._apply_leds_now(force_reset=False)
+        elif self.idle_timeout > 0 and not self._idle_dimmed and (time.monotonic() - self._last_activity_t) >= (self.idle_timeout * 60):
+            self._apply_leds_now(force_reset=False)
+
     def set_config(self, mode: str = None, deadzone: int = None, led_color: str = None,
                    led_brightness: int = None, rainbow_speed: int = None,
                    player_leds: str = None,
@@ -1197,6 +1222,8 @@ class DualSenseBridge:
                     newly_connected = any(p not in _led_initialized_paths for p in paths)
                     if newly_connected:
                         usb_bt_led_confirmed = False
+                        self._last_activity_t = time.monotonic()
+                        self._idle_dimmed = False
                         if is_bt:
                             hw_sensors.dualsense_request_full_mode(p0)
                             self._stop_ev.wait(0.06)
@@ -1216,6 +1243,7 @@ class DualSenseBridge:
                         if live is not None:
                             self.live_state = live
                             self.active = True
+                            self._track_activity(live)
                         if parsed and parsed.get("mode") == "full":
                             parsed["bluetooth"] = is_bt
                             hw_sensors._ds_cache.update(at=time.time(), value=parsed)
@@ -1234,6 +1262,7 @@ class DualSenseBridge:
                         self._last_bt_path = None
                         self._led_dirty = True
                         usb_bt_led_confirmed = False
+                        hw_sensors._ds_cache.update(at=0.0, value=None)
                     self.live_state = None
                     self._stop_ev.wait(0.25)
                 continue
@@ -1330,6 +1359,7 @@ class DualSenseBridge:
                     live = parse_dualsense_live_state(rep, self.deadzone)
                     if live is not None:
                         self.live_state = live
+                        self._track_activity(live)
                     if self.touchpad_mouse and active_mode == "ds4" and len(rep) >= 38 and rep[0] == 0x31:
                         tp_active = (rep[34] & 0x80) == 0
                         if tp_active:

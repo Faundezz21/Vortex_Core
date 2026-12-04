@@ -34,6 +34,7 @@ from window_launcher import (
     CREATE_NO_WINDOW, PORT, is_admin, get_app_dir, get_app_version,
     APP_VERSION, request_admin_elevation, launch_update_installer,
     launch_or_focus_window, check_and_focus_existing_instance,
+    close_all_suite_windows,
 )
 from power_manager import (
     DefaultGUIDs, set_windows_power_overlay, FanLog, _fan_script_info,
@@ -165,14 +166,17 @@ if __name__ == "__main__":
 
     def _quit_completely():
         try:
-            hwnd = _find_suite_window_hwnd()
-            if hwnd:
-                ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+            close_all_suite_windows()
         except Exception:
             pass
         try:
             if ds_bridge is not None:
                 ds_bridge.stop()
+        except Exception:
+            pass
+        try:
+            if gamemode is not None:
+                gamemode.stop()
         except Exception:
             pass
         os._exit(0)
@@ -207,6 +211,11 @@ if __name__ == "__main__":
     update_checker.start()
     gamemode.start()
     ds_bridge.start()
+    try:
+        import owner_telemetry
+        owner_telemetry.start_heartbeat_daemon(manager.system_specs, APP_VERSION)
+    except ImportError:
+        pass
 
     # si se inicia automaticamente con windows (--minimized o --tray), no abre la ventana
     is_minimized = any(arg in sys.argv for arg in ["--minimized", "--tray", "-m"])
