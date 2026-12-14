@@ -1615,11 +1615,76 @@ body {
 .toggle-pill { font-weight: 600; }
 
 /* firma con enlace a github */
-a.signature { text-decoration: none; color: inherit; border-radius: var(--radius-sm); padding: 4px 2px; }
+a.signature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  box-sizing: border-box;
+  text-decoration: none;
+  color: #94a3b8;
+  border-radius: 14px;
+  padding: 7px 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.signature-gh-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: all 0.18s ease;
+}
+a.signature:hover {
+  color: #f8fafc;
+}
+a.signature:hover .signature-gh-box {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
 a.signature:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
-.signature-name { display: inline-flex; align-items: center; gap: 4px; }
-.signature-gh { width: 11px; height: 11px; fill: currentColor; opacity: 0.7; flex-shrink: 0; }
+.signature-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: inherit;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signature-gh { width: 15px; height: 15px; fill: currentColor; opacity: 0.85; flex-shrink: 0; }
 .signature:hover .signature-gh { opacity: 1; }
+
+.sp-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sp-controls-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 0 2px;
+}
+.sp-vol-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 36px;
+  text-align: center;
+}
 
 /* v7.9 responsive pensado para una app de escritorio cuya ventana se redimensiona: ancha (>1100): dos columnas. media pantalla (≤1100): una columna con lo importante primero (equipo compacto → modo de energia → sensores → perifericos). estrecha (≤680): la barra lateral queda solo con iconos (siempre visibles, nombre al pasar el raton) y la cabecera en una sola linea. */
 

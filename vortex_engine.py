@@ -9,6 +9,7 @@ from http.server import ThreadingHTTPServer
 import hw_sensors
 import fps_monitor
 import game_overlay
+import spotify_overlay
 import net_monitor
 import updater
 import game_mode
@@ -77,6 +78,15 @@ update_checker = updater.UpdateChecker(
 fps_mon = fps_monitor.FpsMonitor(fps_monitor.find_presentmon(get_app_dir()))
 # consumo de red por app y ping al servidor del juego (se enciende solo cuando se consulta)
 net_mon = net_monitor.NetMonitor(ping_func=hw_sensors.measure_ping_ms, prefer_game=fps_mon.recent_game)
+def _is_exe_running(exe_name: str) -> bool:
+    try:
+        import psutil
+        target = exe_name.lower()
+        return any((p.info.get("name") or "").lower() == target for p in psutil.process_iter(["name"]))
+    except Exception:
+        return True
+
+
 # modo juego: rendimiento automatico mientras hay un juego en primer plano
 gamemode = None if manager is None else game_mode.GameMode(
     get_profile=lambda: manager.current_profile,
@@ -84,9 +94,11 @@ gamemode = None if manager is None else game_mode.GameMode(
     get_snapshot=fps_mon.snapshot,
     is_manual=lambda: manager.current_profile == "MANUAL",
     fps_start=lambda: fps_mon.start("gamemode"),
-    fps_stop=lambda: fps_mon.stop("gamemode"))
+    fps_stop=lambda: fps_mon.stop("gamemode"),
+    is_app_running=_is_exe_running)
 overlay = None if manager is None else game_overlay.GameOverlay(
     lambda: manager.telemetry, fps_mon, get_net=net_mon.snapshot)
+spotify_hud = None if manager is None else spotify_overlay.SpotifyOverlay(fps_mon)
 auto_hz = None if manager is None else display_manager.AutoHzWatcher()
 ds_bridge = None if manager is None else dualsense_bridge.DualSenseBridge(enabled=True)
 _tray_ref = None
@@ -207,6 +219,7 @@ if __name__ == "__main__":
     threading.Thread(target=sync_saved_audio_eq_to_apo, daemon=True).start()
     threading.Thread(target=dualsense_bridge.ensure_vigembus_in_background, daemon=True).start()
     overlay.start()
+    spotify_hud.start()
     update_checker.notify = tray.notify
     update_checker.start()
     gamemode.start()

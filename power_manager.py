@@ -164,7 +164,7 @@ class VortexCoreManager:
         self._acer_wmi_ok = True
         self._oem_wmi_ok = True
         self._acer_last_manual = None
-        self.current_profile = "SILENT"
+        self.current_profile = "DEFAULT"
         self.fan_mode = "AUTO"
         self.system_specs = get_system_specs()
         self._low_battery_alerted = set()
@@ -522,10 +522,11 @@ class VortexCoreManager:
                     dtype = "keyboard"
                 else:
                     dtype = "bluetooth"
+                is_ds = dtype == "gamepad" and ("dualsense" in nl or "wireless controller" in nl)
                 pct = bt["battery"]
                 status = f"{pct}% Batería • Bluetooth" if pct is not None else "Conectado (Bluetooth)"
                 # el dualsense no informa su bateria a windows: se lee de sus propios reportes
-                if pct is None and dtype == "gamepad" and ("dualsense" in nl or "wireless controller" in nl):
+                if pct is None and is_ds:
                     ds = hw_sensors.read_dualsense_battery(force_full=dualsense_bridge.is_vigembus_installed())
                     if ds and ds.get("mode") == "full":
                         pct = ds["percent"]
@@ -533,6 +534,17 @@ class VortexCoreManager:
                     elif ds:
                         status = "Conectado (Bluetooth)"
                 bt_battery[nl] = pct
+                # windows a veces expone el mismo dualsense en dos nodos ("Wireless Controller" y "DualSense Wireless Controller")
+                if is_ds:
+                    dup = next((d for d in devs if d["type"] == "gamepad"
+                                and ("dualsense" in d["name"].lower() or "wireless controller" in d["name"].lower())), None)
+                    if dup is not None:
+                        if len(name) > len(dup["name"]):
+                            dup["name"] = name
+                        if dup["percent"] is None and pct is not None:
+                            dup["percent"] = pct
+                            dup["status"] = status
+                        continue
                 add(name, dtype, pct, False, status)
         except Exception:
             pass

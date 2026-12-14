@@ -233,7 +233,7 @@ def cleanup_old_installers(current_version: str) -> int:
         path = os.path.join(up_dir, name)
         if not os.path.isfile(path):
             continue
-        if low.endswith(".sha256.txt"):
+        if low.endswith((".sha256.txt", ".tmp", ".part", ".partial")):
             try:
                 os.remove(path)
                 removed += 1
@@ -250,6 +250,18 @@ def cleanup_old_installers(current_version: str) -> int:
                 removed += 1
             except OSError:
                 pass
+    app_dir = os.path.dirname(state_path())
+    if os.path.isdir(app_dir):
+        cutoff = time.time() - 7 * 86400
+        for name in os.listdir(app_dir):
+            if name.lower().endswith(".log"):
+                lpath = os.path.join(app_dir, name)
+                try:
+                    if os.path.isfile(lpath) and os.path.getmtime(lpath) < cutoff:
+                        os.remove(lpath)
+                        removed += 1
+                except OSError:
+                    pass
     return removed
 
 
@@ -302,7 +314,7 @@ class UpdateChecker:
                     **prev_state,
                     "status": "update",
                     "current": self.current,
-                    "latest": prev_state.get("latest") or "7.14.0",
+                    "latest": prev_state.get("latest") or "7.15.0",
                     "notes": prev_state.get("notes") or [
                         "Descarga automática en segundo plano desde GitHub Releases",
                         "Verificación criptográfica de integridad SHA-256",

@@ -22,6 +22,28 @@ def run_command(cmd, desc):
         return False
     return True
 
+def cleanup_build_artifacts(root_dir: str, current_version: str) -> None:
+    """Elimina caché de compilación (`build`, `__pycache__`) y paquetes `.zip` de versiones anteriores."""
+    build_dir = os.path.join(root_dir, "build")
+    if os.path.isdir(build_dir):
+        shutil.rmtree(build_dir, ignore_errors=True)
+    for folder, dirs, _ in os.walk(root_dir):
+        dirs[:] = [d for d in dirs if d not in (".git", "dist")]
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(folder, "__pycache__"), ignore_errors=True)
+            dirs.remove("__pycache__")
+    dist_dir = os.path.join(root_dir, "dist")
+    keep_zip = f"VortexCoreHub-v{current_version}-Portable.zip"
+    if os.path.isdir(dist_dir):
+        for name in os.listdir(dist_dir):
+            if name.startswith("VortexCoreHub-v") and name.endswith("-Portable.zip") and name != keep_zip:
+                try:
+                    os.remove(os.path.join(dist_dir, name))
+                except OSError:
+                    pass
+    print("[OK] Caché de compilación y versiones anteriores limpiadas.")
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -104,6 +126,9 @@ def main():
         print("    2. Vuelve a ejecutar este script.")
         print(f"    Alternativa: Sube un tag a GitHub (ej. git tag v{version} && git push origin v{version})")
         print("    y GitHub Actions compilará el Setup.exe automáticamente en la nube.")
+
+    cleanup_build_artifacts(root_dir, version)
+
 
 if __name__ == "__main__":
     main()

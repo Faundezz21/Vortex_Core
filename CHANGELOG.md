@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.15.0
+
+### HUD de Spotify con carátula real y HUD en juego de micro-cápsulas
+- **Nuevo HUD flotante de Spotify (`spotify_overlay.py`, `http_server.py`, `index.html`, `system-tabs.js`):** mini reproductor siempre encima con carátula real de la canción (vía Windows GSMTC), título/artista incluso en pausa, controles anterior/play/siguiente que solo afectan a Spotify (no al navegador), volumen `−/+` y rueda del mouse, transparencia, posición en pantalla y opción "solo dentro de juegos".
+- **HUD en juego modernizado (`game_overlay.py`, `base-layout.css`):** cada métrica va en su propia micro-cápsula de cristal oscuro con punto de estado luminoso, micro-barras en `VRAM`/`RAM`, tinte de la cápsula solo ante alerta térmica y marco obsidiana acoplado a la esquina, con el mismo lenguaje visual que el HUD de Spotify.
+- **PING eliminado del HUD:** cada juego ya muestra su propio ping.
+- **El HUD ya no aparece fuera de juegos** cuando "solo en juegos" está activo y PresentMon no está disponible.
+- **Vuelta inmediata a modo Equilibrado al cerrar un juego (`game_mode.py`, `power_manager.py`, `vortex_engine.py`).**
+- **DualSense por USB sin parpadeo de LEDs (`dualsense_bridge.py`)** y tarjetas Bluetooth duplicadas corregidas.
+- **Limpieza automática de instaladores y archivos de compilación antiguos (`updater.py`, `build_installer.py`).**
+
 ## 7.14.0
 
 ### Rediseño del HUD en juego, iconos vectoriales y estabilidad de periféricos
