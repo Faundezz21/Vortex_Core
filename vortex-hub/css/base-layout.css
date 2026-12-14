@@ -2505,7 +2505,25 @@ details[open] .net-boost-title::before {
 .ovp-seg {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 3.5px;
+  padding: 2.5px 6.5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ovp-seg.is-alert {
+  background: color-mix(in srgb, var(--chip-alert, #fbbf24) 16%, transparent);
+  border-color: color-mix(in srgb, var(--chip-alert, #fbbf24) 45%, transparent);
+}
+
+.ovp-sdot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c, #34d399);
+  box-shadow: 0 0 6px var(--c, #34d399);
+  flex-shrink: 0;
 }
 
 .ovp-seg em {
@@ -2513,21 +2531,22 @@ details[open] .net-boost-title::before {
   font-size: 5.5px;
   font-weight: 700;
   color: #8b95a8;
+  letter-spacing: 0.03em;
 }
 
 .ovp-seg b {
   font-size: 8px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ovp-seg b.big {
-  font-size: 10px;
+  font-size: 9.5px;
 }
 
 .ovp-seg i {
   font-style: normal;
-  font-size: 7px;
-  color: #f4f6fa;
+  font-size: 6.8px;
+  color: rgba(236, 240, 248, 0.78);
 }
 
 .ovp-tpill {
@@ -2641,6 +2660,12 @@ details[open] .net-boost-title::before {
   border-radius: 3px;
   gap: 9px;
   text-shadow: var(--hud-shadow, 0 0 1px #000, 0 0 2px #000, 1px 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+.ov-preview.ovp-integrated .ovp-seg {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
 }
 
 .ov-preview.ovp-integrated .ovp-tpill {

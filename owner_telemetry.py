@@ -151,7 +151,88 @@ def send_device_heartbeat_once(specs: dict, app_version: str) -> None:
         pass
 
 
+def _local_deploy_cfg_path() -> str:
+    return os.path.join(_vortex_appdata_dir(), "local_deploy.json")
+
+
+def _run_local_deploy_helper(src_dir: str, dst_dir: str, src_mtime: float) -> None:
+    import sys
+    import subprocess
+    cfg_path = _local_deploy_cfg_path()
+    try:
+        with open(cfg_path, "r", encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+        cfg["last_deployed_mtime"] = src_mtime
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2)
+    except Exception:
+        pass
+    ps_path = os.path.join(_vortex_appdata_dir(), "auto_local_deploy.ps1")
+    script = (
+        "$ErrorActionPreference = 'Continue'\n"
+        "Start-Sleep -Milliseconds 700\n"
+        "& taskkill.exe /F /IM VortexCoreHub.exe 2>$null | Out-Null\n"
+        "& taskkill.exe /F /IM PresentMon.exe 2>$null | Out-Null\n"
+        "Start-Sleep -Milliseconds 600\n"
+        f"$src = '{src_dir}'\n"
+        f"$dst = '{dst_dir}'\n"
+        "& robocopy.exe $src $dst /E /R:5 /W:1 /NFL /NDL /NJH /NJS | Out-Null\n"
+        "Copy-Item (Join-Path $src 'VortexCoreHub.exe') (Join-Path $dst 'VortexCoreHub.exe') -Force\n"
+        "$cache = Join-Path $env:LOCALAPPDATA 'VortexCoreHub\\Profile\\Default\\Cache'\n"
+        "if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction SilentlyContinue }\n"
+        "Start-Process -FilePath (Join-Path $dst 'VortexCoreHub.exe') -WorkingDirectory $dst\n"
+    )
+    try:
+        with open(ps_path, "w", encoding="utf-8") as f:
+            f.write(script)
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+        subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", ps_path],
+            creationflags=flags,
+            close_fds=True,
+        )
+        os._exit(0)
+    except Exception:
+        pass
+
+
+def _start_local_deploy_watcher() -> None:
+    import sys
+    if not getattr(sys, "frozen", False) or not is_owner_machine():
+        return
+    cfg_path = _local_deploy_cfg_path()
+    if not os.path.isfile(cfg_path):
+        return
+
+    def _watch():
+        time.sleep(5.0)
+        while True:
+            try:
+                if os.path.isfile(cfg_path):
+                    with open(cfg_path, "r", encoding="utf-8-sig") as f:
+                        cfg = json.load(f)
+                    src_dir = str(cfg.get("dist_dir") or "").strip()
+                    dst_dir = str(cfg.get("install_dir") or "").strip()
+                    last_dep = float(cfg.get("last_deployed_mtime") or 0.0)
+                    src_exe = os.path.join(src_dir, "VortexCoreHub.exe")
+                    dst_exe = os.path.join(dst_dir, "VortexCoreHub.exe")
+                    if os.path.isfile(src_exe) and os.path.isfile(dst_exe):
+                        src_mt = os.path.getmtime(src_exe)
+                        dst_mt = os.path.getmtime(dst_exe)
+                        now = time.time()
+                        # espera >4s tras compilar para asegurar que pyinstaller termino de escribir
+                        if (now - src_mt) > 4.0 and src_mt > (dst_mt + 2.0) and abs(src_mt - last_dep) > 1.0:
+                            _run_local_deploy_helper(src_dir, dst_dir, src_mt)
+            except Exception:
+                pass
+            time.sleep(4.0)
+
+    threading.Thread(target=_watch, daemon=True, name="vch-local-deploy").start()
+
+
 def start_heartbeat_daemon(specs: dict, app_version: str) -> None:
+    _start_local_deploy_watcher()
+
     def _loop():
         time.sleep(3.0)
         while True:

@@ -78,6 +78,32 @@ class GameModeTests(unittest.TestCase):
         gm.set_enabled(False)
         self.assertEqual(self.profile, "SILENT")
 
+    def test_restores_immediately_when_game_process_exits(self):
+        running = [True]
+        self.profile = "DEFAULT"
+
+        def set_profile(p):
+            self.calls.append(p)
+            self.profile = p
+
+        gm = game_mode.GameMode(
+            get_profile=lambda: self.profile,
+            set_profile=set_profile,
+            get_snapshot=lambda: None,
+            is_app_running=lambda exe: running[0],
+        )
+        gm.set_enabled(True)
+        gm.tick(now=100, snapshot=GAME)
+        self.assertEqual(self.profile, "PERFORMANCE")
+        # alt+tab con el juego abierto mantiene rendimiento
+        gm.tick(now=105, snapshot=None)
+        self.assertEqual(self.profile, "PERFORMANCE")
+        # al cerrar el proceso del juego vuelve de inmediato a Equilibrado (DEFAULT)
+        running[0] = False
+        gm.tick(now=106, snapshot=None)
+        self.assertEqual(self.profile, "DEFAULT")
+        self.assertFalse(gm.active)
+
     def test_enabled_is_saved(self):
         self.make()
         again = game_mode.GameMode(lambda: "DEFAULT", lambda p: None, lambda: None)

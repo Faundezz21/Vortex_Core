@@ -20,17 +20,19 @@ def config_path() -> str:
 
 class GameMode:
     def __init__(self, get_profile, set_profile, get_snapshot, is_manual=lambda: False,
-                 fps_start=None, fps_stop=None):
+                 fps_start=None, fps_stop=None, is_app_running=None):
         self.get_profile = get_profile
         self.set_profile = set_profile
         self.get_snapshot = get_snapshot
         self.is_manual = is_manual
         self.fps_start = fps_start
         self.fps_stop = fps_stop
+        self.is_app_running = is_app_running
         self.enabled = self._load()
         self.active = False
         self.prev_profile = None
         self.game = None
+        self._game_exe = None
         self._last_game = 0.0
         self._lock = threading.Lock()
         self._sync_fps()
@@ -80,6 +82,7 @@ class GameMode:
         self.active = False
         self.prev_profile = None
         self.game = None
+        self._game_exe = None
 
     def tick(self, now: float | None = None, snapshot=None):
         now = time.time() if now is None else now
@@ -89,14 +92,19 @@ class GameMode:
             snap = self.get_snapshot() if snapshot is None else snapshot
             if is_game(snap):
                 self._last_game = now
-                self.game = os.path.splitext(snap.get("app") or "")[0] or self.game
+                app = (snap.get("app") or "").strip()
+                if app:
+                    self._game_exe = app.lower()
+                    self.game = os.path.splitext(app)[0] or self.game
                 if not self.active and not self.is_manual():
                     self.prev_profile = self.get_profile()
                     if self.prev_profile != TARGET_PROFILE:
                         self.set_profile(TARGET_PROFILE)
                     self.active = True
-            elif self.active and now - self._last_game > GRACE_S:
-                self._restore()
+            elif self.active:
+                exited = bool(self._game_exe and self.is_app_running and not self.is_app_running(self._game_exe))
+                if exited or now - self._last_game > GRACE_S:
+                    self._restore()
 
     def start(self):
         def loop():

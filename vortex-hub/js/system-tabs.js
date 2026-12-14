@@ -57,6 +57,8 @@ const HUD_THEMES = {
 };
 const overlayFpsDemo = [138, 142, 140, 144, 139, 131, 136, 143, 141, 144, 137, 140, 128, 135, 142, 144, 141, 139, 143, 140];
 
+let spotifyCfg = { enabled: false, corner: "tr", opacity: 88, only_when_playing: false, track: null, volume: null };
+
 async function loadOverlayConfig() {
   try {
     const res = await fetch(`${API_BASE}/api/overlay`);
@@ -65,6 +67,65 @@ async function loadOverlayConfig() {
       renderOverlayConfig();
     }
   } catch (err) {}
+  loadSpotifyOverlayConfig();
+}
+
+async function loadSpotifyOverlayConfig() {
+  try {
+    const res = await fetch(`${API_BASE}/api/spotify_overlay`);
+    if (res.ok) {
+      spotifyCfg = await res.json();
+      renderSpotifyOverlayConfig();
+    }
+  } catch (err) {}
+}
+
+function renderSpotifyOverlayConfig() {
+  const btn = document.getElementById("btn-sp-overlay");
+  if (!btn) return;
+  const on = !!spotifyCfg.enabled;
+  btn.setAttribute("aria-checked", on ? "true" : "false");
+  btn.classList.toggle("active", on);
+  const lbl = document.getElementById("btn-sp-overlay-label");
+  if (lbl) lbl.textContent = on ? "Activado" : "Apagado";
+  const op = document.getElementById("sp-opacity");
+  if (op && document.activeElement !== op) op.value = spotifyCfg.opacity ?? 88;
+  const opVal = document.getElementById("sp-opacity-val");
+  if (opVal) opVal.textContent = `${spotifyCfg.opacity ?? 88}%`;
+  const only = document.getElementById("sp-only-playing");
+  if (only) only.checked = !!spotifyCfg.only_when_playing;
+  document.querySelectorAll("#sp-overlay-pos [data-corner]").forEach(b => b.classList.toggle("active", b.dataset.corner === spotifyCfg.corner));
+  const np = document.getElementById("sp-now-playing");
+  if (np && spotifyCfg.track) {
+    const t = spotifyCfg.track;
+    np.textContent = t.playing ? `${t.title} — ${t.artist}` : (t.title || "Spotify en espera");
+  }
+  const vv = document.getElementById("sp-vol-val");
+  if (vv) vv.textContent = spotifyCfg.volume != null ? `${spotifyCfg.volume}%` : "--%";
+}
+
+async function setSpotifyOverlay(patch) {
+  Object.assign(spotifyCfg, patch);
+  renderSpotifyOverlayConfig();
+  try {
+    const res = await fetch(`${API_BASE}/api/spotify_overlay`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch)
+    });
+    if (res.ok) {
+      spotifyCfg = await res.json();
+      renderSpotifyOverlayConfig();
+    }
+  } catch (err) {}
+}
+
+function toggleSpotifyOverlay() {
+  setSpotifyOverlay({ enabled: !spotifyCfg.enabled });
+}
+
+function spotifyHudAction(action) {
+  setSpotifyOverlay({ action });
 }
 
 function ovTempColor(t, warn = 80, hot = 90) {
@@ -105,15 +166,28 @@ function renderOverlayPreview() {
   box.style.setProperty("--hud-topline", th.topline || "transparent");
   box.style.setProperty("--hud-shadow", th.shadow || "none");
   if (hudStyle === "compact" || hudStyle === "integrated") {
-    // franja de una linea igual a la del juego
-    const seg = (label, val, color, extra) => `<span class="ovp-seg">${label ? `<em>${label}</em>` : ""}<b style="color:${color}">${val}</b>${extra ? `<i>${extra}</i>` : ""}</span>`;
+    // franja de una linea con micro-capsulas de cristal igual al overlay real
+    const seg = (label, val, color, extra, dotColor, alertColor) => {
+      const alertStyle = alertColor ? ` style="--chip-alert:${alertColor}"` : "";
+      const dot = dotColor && hudStyle !== "integrated" ? `<span class="ovp-sdot" style="--c:${dotColor}"></span>` : "";
+      return `<span class="ovp-seg${alertColor ? " is-alert" : ""}"${alertStyle}>${dot}${label ? `<em>${label}</em>` : ""}<b style="color:${color}">${val}</b>${extra ? `<i>${extra}</i>` : ""}</span>`;
+    };
     const parts = [];
-    if (items.includes("fps")) parts.push(`<span class="ovp-seg"><b class="big" style="color:#34d399">144</b><em>FPS</em></span>`);
-    if (items.includes("cpu")) { const tc = ovNum(t.cpu_temp), u = ovNum(t.cpu_usage); parts.push(seg("CPU", tc != null ? `<i class="ovp-tpill" style="--c:${ovTempColor(tc, 85, 95)}">${Math.round(tc)}°</i>` : "--", ovTempColor(tc, 85, 95), u != null ? `${Math.round(u)}%` : "")); }
-    if (items.includes("gpu")) { const tg = ovNum(t.gpu_temp), u = ovNum(t.gpu_usage); parts.push(seg("GPU", tg != null ? `<i class="ovp-tpill" style="--c:${ovTempColor(tg, 78, 87)}">${Math.round(tg)}°</i>` : "--", ovTempColor(tg, 78, 87), u != null ? `${Math.round(u)}%` : "")); }
+    if (items.includes("fps")) parts.push(`<span class="ovp-seg">${hudStyle !== "integrated" ? '<span class="ovp-sdot" style="--c:#34d399"></span>' : ""}<b class="big" style="color:#34d399">144</b><em>FPS</em><i>6.9ms</i></span>`);
+    if (items.includes("cpu")) {
+      const tc = ovNum(t.cpu_temp), u = ovNum(t.cpu_usage);
+      const col = ovTempColor(tc, 85, 95);
+      const isAlert = tc != null && tc >= 85;
+      parts.push(seg("CPU", tc != null ? `${Math.round(tc)}°` : "--", isAlert ? col : "#f4f6fa", u != null ? `${Math.round(u)}%` : "", col, isAlert ? col : ""));
+    }
+    if (items.includes("gpu")) {
+      const tg = ovNum(t.gpu_temp), u = ovNum(t.gpu_usage);
+      const col = ovTempColor(tg, 78, 87);
+      const isAlert = tg != null && tg >= 78;
+      parts.push(seg("GPU", tg != null ? `${Math.round(tg)}°` : "--", isAlert ? col : "#f4f6fa", u != null ? `${Math.round(u)}%` : "", col, isAlert ? col : ""));
+    }
     if (items.includes("vram")) { const vu = ovNum(t.gpu_vram_used_mb), vt = ovNum(t.gpu_vram_total_mb); if (vu != null && vt) { const vp = Math.round(100 * vu / vt); const bc = vp >= 90 ? "#f87171" : vp >= 78 ? "#fbbf24" : th.accent; parts.push(seg("VRAM", `<span class="ovp-bar" style="--bar-pct:${vp}%;--bar-col:${bc}">${(vu / 1024).toFixed(1)}/${Math.round(vt / 1024)}G</span>`, "#f4f6fa")); } }
     if (items.includes("ram")) { const pct = ovNum(t.ram_pct); const rp = pct != null ? Math.round(pct) : 0; const bc = rp >= 90 ? "#f87171" : rp >= 78 ? "#fbbf24" : th.accent; parts.push(seg("RAM", pct != null ? `<span class="ovp-bar" style="--bar-pct:${rp}%;--bar-col:${bc}">${rp}%</span>` : "--", "#f4f6fa")); }
-    if (items.includes("ping")) parts.push(seg("PING", "34 ms", "#34d399"));
     if (items.includes("fan")) { const r = [ovNum(t.fan1_rpm), ovNum(t.fan2_rpm)].filter(v => v); if (r.length) parts.push(seg("FAN", r.map(v => (v / 1000).toFixed(1) + "k").join(" · "), "#f4f6fa")); }
     if (items.includes("bat")) {
       const devs = (t.battery_devices || []).filter(d => !["battery", "laptop", "desktop"].includes(d.type) && ovNum(d.percent) != null);
@@ -136,7 +210,7 @@ function renderOverlayPreview() {
       parts.push(`<span class="ovp-seg ovp-bat-seg">${badges}</span>`);
     }
     if (items.includes("sys")) { const now = new Date(); parts.push(seg(t.on_battery && t.battery_pct != null ? "BAT" : "", t.on_battery && t.battery_pct != null ? `${t.battery_pct}%` : "", "#fbbf24", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)); }
-    let strip = parts.join(hudStyle === "integrated" ? "" : '<span class="ovp-div"></span>') || `<span class="ovp-seg"><em>Sin datos</em></span>`;
+    let strip = parts.join("") || `<span class="ovp-seg"><em>Sin datos</em></span>`;
     // en el estilo integrado lo normal va en blanco y solo se colorean las alertas
     if (hudStyle === "integrated") strip = strip.replaceAll("#34d399", "#f4f6fa");
     box.innerHTML = strip;
@@ -177,11 +251,6 @@ function renderOverlayPreview() {
   if (items.includes("ram")) {
     const used = ovNum(t.ram_used), total = ovNum(t.ram_total), pct = ovNum(t.ram_pct);
     tiles.push(gauge("RAM", used != null ? `${used.toFixed(1)} GB` : "--", "#f4f6fa", pct, total ? `de ${Math.round(total)} GB` : ""));
-  }
-  if (items.includes("ping")) {
-    tiles.push(`<div class="ovp-tile ovp-ping">
-      <div class="ovp-tile-txt"><em>PING <i style="color:#34d399;background:rgba(52,211,153,.18)">Buena</i></em><b style="color:#34d399">34 ms</b><small>±2 ms · 0% pérdida</small></div>
-    </div>`);
   }
   if (items.includes("fan")) {
     const fans = [["CPU", ovNum(t.fan1_rpm)], ["GPU", ovNum(t.fan2_rpm)]].filter(f => f[1]);
@@ -360,7 +429,7 @@ function recordHotkey() {
 function toggleOverlayItem(item) {
   const items = new Set(overlayCfg.items || []);
   if (items.has(item)) items.delete(item); else items.add(item);
-  setOverlay({ items: ["fps", "ping", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys"].filter(i => items.has(i)) });
+  setOverlay({ items: ["fps", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys"].filter(i => items.has(i)) });
 }
 
 // informe de ventiladores para equipos sin soporte

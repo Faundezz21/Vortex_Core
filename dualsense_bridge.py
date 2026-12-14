@@ -1208,6 +1208,7 @@ class DualSenseBridge:
 
     def _run(self) -> None:
         usb_bt_led_confirmed = False
+        last_idle_paths = ()
         while not self._stop_ev.is_set():
             self._poll_auto_game_triggers()
             dll_path = find_vigem_dll()
@@ -1219,7 +1220,9 @@ class DualSenseBridge:
                 if paths:
                     p0 = paths[0]
                     is_bt = "{00001124" in p0.lower()
-                    newly_connected = any(p not in _led_initialized_paths for p in paths)
+                    norm_paths = tuple(p.lower() for p in paths)
+                    newly_connected = (norm_paths != last_idle_paths) and any(np not in _led_initialized_paths for np in norm_paths)
+                    last_idle_paths = norm_paths
                     if newly_connected:
                         usb_bt_led_confirmed = False
                         self._last_activity_t = time.monotonic()
@@ -1256,8 +1259,9 @@ class DualSenseBridge:
                                     self._apply_leds_now(force_reset=False, battery_pct=parsed.get("percent"))
                     self._stop_ev.wait(0.035)
                 else:
-                    if _led_initialized_paths or self._last_led_rgb is not None:
+                    if _led_initialized_paths or self._last_led_rgb is not None or last_idle_paths:
                         _led_initialized_paths.clear()
+                        last_idle_paths = ()
                         self._last_led_rgb = None
                         self._last_bt_path = None
                         self._led_dirty = True

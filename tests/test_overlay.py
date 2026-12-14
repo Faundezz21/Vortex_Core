@@ -90,9 +90,9 @@ class OverlayRowsTests(unittest.TestCase):
         self.assertEqual(m["fps"]["low"], "1% low 101")
         self.assertEqual(m["fps"]["app"], "Cyberpunk2077")
         self.assertEqual(m["fps"]["history"], [140, 144])
-        # orden fijo de tarjetas y la ultima impar ocupa todo el ancho
-        self.assertEqual([t["label"] for t in m["tiles"]], ["CPU", "GPU", "VRAM", "RAM", "PING", "VENTILADORES", "SISTEMA"])
-        self.assertEqual([t["span"] for t in m["tiles"]], [1, 1, 1, 1, 1, 1, 2])
+        # orden fijo de tarjetas en 3 filas parejas de 2 columnas
+        self.assertEqual([t["label"] for t in m["tiles"]], ["CPU", "GPU", "VRAM", "RAM", "VENTILADORES", "SISTEMA"])
+        self.assertEqual([t["span"] for t in m["tiles"]], [1, 1, 1, 1, 1, 1])
         tiles = {t["label"]: t for t in m["tiles"]}
         cpu = tiles["CPU"]
         # la cpu de portatil recien se marca en amarillo desde 85 grados
@@ -154,55 +154,34 @@ class OverlayRowsTests(unittest.TestCase):
 
     def test_model_height(self):
         m = game_overlay.build_model(self.TEL, None, game_overlay.ITEMS)
-        # fps + 3 filas de tarjetas (cpu/gpu, ram/ping, ventiladores)
+        # fps + 3 filas de tarjetas (cpu/gpu, ram, ventiladores)
         self.assertEqual(game_overlay.model_height(m, 1.0), 24 + 82 + 10 + 58 * 3 + 6 * 2)
         only_fps = game_overlay.build_model({}, None, ["fps"])
         self.assertEqual(game_overlay.model_height(only_fps, 1.0), 24 + 82)
 
-    def test_ping_tile(self):
-        tile = lambda net: game_overlay.build_model({}, None, ["ping"], net=net)["tiles"][0]
-        self.assertEqual(tile(None)["main"], "--")
-        self.assertEqual(tile({"available": False, "error": "requiere admin"})["foot"], "requiere admin")
-        self.assertEqual(tile({"available": True, "game": None})["foot"], "sin juego en línea")
-        self.assertEqual(tile({"available": True, "game": {"responds": False}})["foot"], "servidor sin respuesta")
-        t = tile({"available": True, "game": {"ping_ms": 34, "jitter_ms": 2.4, "loss_pct": 0, "responds": True}})
-        self.assertEqual((t["main"], t["foot"]), ("34 ms", "±2 ms · 0% pérdida"))
-        self.assertEqual(t["badge"], ("Buena", game_overlay.C_OK))
-        self.assertEqual(t["main_color"], game_overlay.C_OK)
-        self.assertEqual(game_overlay.ping_quality(90, 5, 1), ("Regular", game_overlay.C_WARN))
-        self.assertEqual(game_overlay.ping_quality(40, 5, 5), ("Mala", game_overlay.C_HOT))
-
     def test_compact_segments(self):
         fps = {"fps": 144, "frametime_ms": 6.9, "low1_fps": 101, "app": "x.exe"}
-        net = {"available": True, "game": {"ping_ms": 84, "jitter_ms": 26, "loss_pct": 5, "responds": True}}
         tel = dict(self.TEL, fan2_rpm=5200, cpu_temp=96, cpu_power_w=45, gpu_vram_used_mb=5325, gpu_vram_total_mb=8188,
                    battery_pct=15, on_battery=True)
-        model = game_overlay.build_model(tel, fps, game_overlay.ITEMS, net=net, clock="21:45")
+        model = game_overlay.build_model(tel, fps, game_overlay.ITEMS, clock="21:45")
         segs = game_overlay.compact_segments(model)
         text = ["".join(r[0] for r in seg) for seg in segs]
         self.assertEqual(text, ["144 FPS  6.9ms", "CPU96°  45%  45W", "GPU70°  97%  95W", "VRAM 5.2/8G", "RAM 77%",
-                                "PING 84 ms", "FAN 4.1k · 5.2k", "BAT 15%   21:45"])
+                                "FAN 4.1k · 5.2k", "BAT 15%   21:45"])
         # la temperatura va en pastilla y con el color de su limite termico
         self.assertEqual(segs[1][1][3:], (game_overlay.C_HOT, True))
-        self.assertEqual(segs[5][1][3], game_overlay.C_HOT)
-        self.assertEqual(segs[7][1][3], game_overlay.C_HOT)
-        # sin partida activa (ping "--"), PING se oculta en compacto e integrado
-        no_ping_model = game_overlay.build_model(tel, fps, ["fps", "ping"], net=None)
-        self.assertEqual(["".join(r[0] for r in seg) for seg in game_overlay.compact_segments(no_ping_model)], ["144 FPS  6.9ms"])
-        self.assertEqual(["".join(r[0] for r in seg) for seg in game_overlay.integrated_segments(no_ping_model)], ["144 FPS"])
+        self.assertEqual(segs[6][1][3], game_overlay.C_HOT)
 
     def test_integrated_only_colors_alerts(self):
         fps = {"fps": 144, "frametime_ms": 6.9, "low1_fps": 101, "app": "x.exe"}
-        net = {"available": True, "game": {"ping_ms": 87, "jitter_ms": 6, "loss_pct": 0, "responds": True, "approx": True}}
         tel = dict(self.TEL, cpu_temp=96, gpu_temp=60)
-        segs = game_overlay.integrated_segments(game_overlay.build_model(tel, fps, ["fps", "cpu", "gpu", "ping"], net=net))
+        segs = game_overlay.integrated_segments(game_overlay.build_model(tel, fps, ["fps", "cpu", "gpu"]))
         text = ["".join(r[0] for r in seg) for seg in segs]
-        self.assertEqual(text, ["144 FPS", "CPU 96° 45%", "GPU 60° 97%", "PING ≈87 ms"])
-        # fps buenos, gpu normal y ping regular: blanco o ambar; solo la cpu caliente va en rojo
+        self.assertEqual(text, ["144 FPS", "CPU 96° 45%", "GPU 60° 97%"])
+        # fps buenos y gpu normal: blanco; solo la cpu caliente va en rojo
         self.assertEqual(segs[0][0][3], game_overlay.C_TEXT)
         self.assertEqual(segs[1][1][3], game_overlay.C_HOT)
         self.assertEqual(segs[2][1][3], game_overlay.C_TEXT)
-        self.assertEqual(segs[3][1][3], game_overlay.C_WARN)
 
     def test_hotkey_validation_and_label(self):
         go = game_overlay
@@ -229,6 +208,17 @@ class OverlayRowsTests(unittest.TestCase):
         self.assertEqual(pos("bc"), (760, 1040))
         self.assertEqual(pos("br"), (1504, 1040))
         self.assertEqual(game_overlay.sanitize_config({"corner": "bc"})["corner"], "bc")
+
+    def test_only_games_hides_when_fps_unavailable_or_errored(self):
+        ov = game_overlay.GameOverlay.__new__(game_overlay.GameOverlay)
+        ov.config = dict(game_overlay.DEFAULT_CONFIG, enabled=True, only_games=True)
+        ov._game_seen = 0.0
+        ov.fps = None
+        self.assertFalse(ov._visible_wanted(None))
+        ov.fps = type("FpsStub", (), {"available": True, "error": "sin admin"})()
+        self.assertFalse(ov._visible_wanted(None))
+        ov.config["only_games"] = False
+        self.assertTrue(ov._visible_wanted(None))
 
     def test_theme_for_game(self):
         self.assertEqual(game_overlay.theme_for_app("TslGame.exe"), "tactico")
@@ -295,6 +285,40 @@ class OverlayRowsTests(unittest.TestCase):
         wav_off = game_overlay._build_pad_chime_wav(False)
         self.assertTrue(wav_on.startswith(b"RIFF") and b"WAVE" in wav_on[:16])
         self.assertTrue(wav_off.startswith(b"RIFF") and len(wav_off) > 44)
+
+
+class SpotifyOverlayTests(unittest.TestCase):
+    def test_sanitize_and_title_parsing(self):
+        import spotify_overlay
+        cfg = spotify_overlay.sanitize_config({"enabled": 1, "corner": "tr", "opacity": 10, "only_when_playing": False})
+        self.assertEqual(cfg, {"enabled": True, "corner": "tr", "opacity": 25, "only_when_playing": False})
+        bad = spotify_overlay.sanitize_config({"corner": "invalid", "opacity": 200})
+        self.assertEqual((bad["corner"], bad["opacity"]), ("tr", 100))
+
+        st_play = spotify_overlay.parse_spotify_title("Daft Punk - Instant Crush")
+        self.assertEqual((st_play["playing"], st_play["artist"], st_play["title"]), (True, "Daft Punk", "Instant Crush"))
+        st_pause = spotify_overlay.parse_spotify_title("Spotify Premium")
+        self.assertFalse(st_pause["playing"])
+        self.assertTrue(st_pause["running"])
+        st_closed = spotify_overlay.parse_spotify_title("")
+        self.assertFalse(st_closed["running"])
+
+    def test_button_rects_and_visibility(self):
+        import spotify_overlay
+        rects = spotify_overlay.spotify_button_rects(spotify_overlay.HUD_W, spotify_overlay.HUD_H, 1.0)
+        for name, (rx, ry, rw, rh) in rects.items():
+            self.assertEqual(spotify_overlay.hit_test_button(rects, rx + rw / 2, ry + rh / 2), name)
+        st = spotify_overlay.parse_spotify_title("Duki - Goteo")
+        self.assertIn("cover", st)
+        self.assertIn("cover_key", st)
+        self.assertIsNone(spotify_overlay.hit_test_button(rects, 5, 5))
+
+        ov = spotify_overlay.SpotifyOverlay.__new__(spotify_overlay.SpotifyOverlay)
+        ov.config = {"enabled": True, "corner": "tr", "opacity": 80, "only_when_playing": False}
+        ov.fps = None
+        self.assertTrue(ov._visible_wanted())
+        ov.config["only_when_playing"] = True
+        self.assertFalse(ov._visible_wanted())
 
 
 if __name__ == "__main__":

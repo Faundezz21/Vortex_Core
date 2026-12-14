@@ -19,7 +19,7 @@ CORNERS = ("tl", "tc", "tr", "bl", "bc", "br")
 SIZES = {"s": 0.85, "m": 1.0, "l": 1.25}
 STYLES = ("integrated", "compact", "detailed")
 THEME_CHOICES = ("auto", "ps5", "vortex", "tactico", "arena", "ops", "pixel", "competitivo")
-ITEMS = ("fps", "ping", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys")
+ITEMS = ("fps", "cpu", "gpu", "vram", "ram", "fan", "bat", "sys")
 # datos agregados en versiones nuevas que se activan solos en configuraciones antiguas
 ITEMS_VERSION = 3
 NEW_ITEMS = {2: ("vram", "sys"), 3: ("bat",)}
@@ -196,50 +196,13 @@ def fps_color(fps):
     return C_OK
 
 
-def ping_quality(ping, jitter, loss):
-    # clasifica la conexion al servidor como la percibe un jugador
-    if ping is None:
-        return None
-    if ping < 60 and (loss or 0) == 0 and (jitter or 0) < 10:
-        return ("Buena", C_OK)
-    if ping < 120 and (loss or 0) <= 2 and (jitter or 0) < 25:
-        return ("Regular", C_WARN)
-    return ("Mala", C_HOT)
-
-
-def _ping_tile(net: dict | None) -> dict:
-    tile = {"kind": "ping", "label": "PING", "main": "--", "main_color": C_MUTED, "badge": None, "foot": ""}
-    if net is None:
-        return tile
-    if not net.get("available"):
-        tile["foot"] = "requiere admin" if net.get("error") == "requiere admin" else "no disponible"
-        return tile
-    game = net.get("game")
-    if not game:
-        tile["foot"] = "sin juego en línea"
-        return tile
-    if game.get("responds") is False:
-        tile["foot"] = "servidor sin respuesta"
-        return tile
-    if game.get("ping_ms") is None:
-        tile["foot"] = "midiendo…"
-        return tile
-    quality = ping_quality(game["ping_ms"], game.get("jitter_ms"), game.get("loss_pct"))
-    # si se mide hasta el ultimo salto de la ruta se marca como aproximado
-    tile["main"] = ("≈" if game.get("approx") else "") + f"{game['ping_ms']} ms"
-    tile["main_color"] = quality[1]
-    tile["badge"] = quality
-    tile["foot"] = f"±{game.get('jitter_ms', 0):.0f} ms · {game.get('loss_pct', 0)}% pérdida"
-    return tile
-
-
 def _app_title(app: str) -> str:
     name = os.path.splitext(app or "")[0]
     return name[:22]
 
 
 # orden fijo de las tarjetas para que la grilla quede pareja
-TILE_ORDER = ("cpu", "gpu", "vram", "ram", "ping", "fan", "bat", "sys")
+TILE_ORDER = ("cpu", "gpu", "vram", "ram", "fan", "bat", "sys")
 FAN_MAX_RPM = 6000
 # limites termicos: desde aqui la cpu o la gpu empiezan a bajar su rendimiento
 TEMP_LIMITS = {"cpu": (85, 95), "gpu": (78, 87)}
@@ -313,8 +276,6 @@ def build_model(tel: dict, fps: dict | None, items, fps_note: str | None = None,
                 "ring_text": f"{pct:.0f}%" if pct is not None else "--",
                 "sub": f"de {total:.0f} GB" if total else "",
             })
-        elif item == "ping":
-            model["tiles"].append(_ping_tile(net))
         elif item == "fan":
             fans = [(name, int(r)) for name, r in (("CPU", _num(tel.get("fan1_rpm"))), ("GPU", _num(tel.get("fan2_rpm")))) if r]
             if fans:
@@ -499,6 +460,7 @@ if IS_WINDOWS:
             (_gdip, "GdipDrawArc"): ([VP, VP, F, F, F, F, F, F], ctypes.c_int),
             (_gdip, "GdipCreatePath"): ([ctypes.c_int, ctypes.POINTER(VP)], ctypes.c_int),
             (_gdip, "GdipAddPathArc"): ([VP, F, F, F, F, F, F], ctypes.c_int),
+            (_gdip, "GdipAddPathLine"): ([VP, F, F, F, F], ctypes.c_int),
             (_gdip, "GdipClosePathFigure"): ([VP], ctypes.c_int),
             (_gdip, "GdipDeletePath"): ([VP], ctypes.c_int),
             (_gdip, "GdipFillPath"): ([VP, VP, VP], ctypes.c_int),
@@ -517,6 +479,11 @@ if IS_WINDOWS:
             (_gdip, "GdipMeasureString"): ([VP, wintypes.LPCWSTR, ctypes.c_int, VP, ctypes.POINTER(RectF), VP,
                                             ctypes.POINTER(RectF), ctypes.POINTER(ctypes.c_int),
                                             ctypes.POINTER(ctypes.c_int)], ctypes.c_int),
+            (_gdip, "GdipLoadImageFromFile"): ([wintypes.LPCWSTR, ctypes.POINTER(VP)], ctypes.c_int),
+            (_gdip, "GdipDrawImageRect"): ([VP, VP, F, F, F, F], ctypes.c_int),
+            (_gdip, "GdipSetClipPath"): ([VP, VP, ctypes.c_int], ctypes.c_int),
+            (_gdip, "GdipResetClip"): ([VP], ctypes.c_int),
+            (_gdip, "GdipSetInterpolationMode"): ([VP, ctypes.c_int], ctypes.c_int),
         })
     for (_dll, _name), (_args, _res) in _sigs.items():
         _fn = getattr(_dll, _name)
@@ -620,37 +587,68 @@ def apply_theme(key: str):
         _FONT_MAP["Segoe UI Semibold"] = th.get("font_bold", th["font"])
 
 
-def _paint_frame(p, width, height, opacity, radius):
+def _dock_corners(corner: str | None, r: float):
+    if corner == "tl":
+        return (0.0, 0.0, r, 0.0)
+    if corner == "tr":
+        return (0.0, 0.0, 0.0, r)
+    if corner == "tc":
+        return (0.0, 0.0, r, r)
+    if corner == "bl":
+        return (0.0, r, 0.0, 0.0)
+    if corner == "br":
+        return (r, 0.0, 0.0, 0.0)
+    if corner == "bc":
+        return (r, r, 0.0, 0.0)
+    return None
+
+
+def _paint_frame(p, width, height, opacity, radius, corner: str | None = None):
     s = p.s
-    bg_alpha = int(min(245, 2.45 * opacity))
+    bg_alpha = int(min(248, 2.48 * opacity))
     border = _THEME.get("border", (255, 255, 255))
     bw = _THEME.get("border_w", 1.0) * (s if _THEME.get("border_w") else 1)
+    corners = _dock_corners(corner, min(13 * s, height * 0.38)) if corner else None
     if radius > 2 * s and not _THEME.get("bevel"):
         # contorno oscuro sutil para separar la capsula de fondos muy claros
         p.round_rect(bw / 2, bw / 2, width - bw, height - bw, radius,
-                     stroke=_argb((0, 0, 0), 120), stroke_w=bw + 1.5 * s)
+                     stroke=_argb((0, 0, 0), 150), stroke_w=bw + 1.8 * s, corners=corners)
     p.round_rect(bw / 2, bw / 2, width - bw, height - bw, radius, fill=_argb(C_BG, bg_alpha),
-                 stroke=_argb(border, _THEME.get("border_a", 34)), stroke_w=bw)
+                 stroke=_argb(border, _THEME.get("border_a", 48)), stroke_w=bw, corners=corners)
     if not _THEME.get("bevel") and not _THEME.get("topline") and radius > 2 * s:
-        # brillo superior sutil estilo cristal ps5
-        p.rect(radius * 0.7, bw, width - radius * 1.4, max(1.0, s), _argb((255, 255, 255), 46))
+        if not corners:
+            p.rect(radius * 0.7, bw, width - radius * 1.4, max(1.0, s), _argb((255, 255, 255), 46))
+        elif corner in ("tl", "tc", "tr"):
+            p.rect(12 * s, height - bw - max(1.0, s), max(10 * s, width - 24 * s), max(1.0, s), _argb((255, 255, 255), 24))
+        elif corner in ("bl", "bc", "br"):
+            p.rect(12 * s, bw, max(10 * s, width - 24 * s), max(1.0, s), _argb((255, 255, 255), 32))
     if _THEME.get("bevel"):
         # relieve interior estilo bloque
         p.round_rect(bw + 1.5 * s, bw + 1.5 * s, width - 2 * bw - 3 * s, height - 2 * bw - 3 * s, 0,
                      stroke=_argb((255, 255, 255), 45), stroke_w=max(1.0, s))
     if _THEME.get("topline"):
         p.rect(radius * 0.7, 0, width - radius * 1.4, max(1.5, 1.5 * s), _argb(_THEME["topline"], 210))
-    is_pill = radius * _THEME.get("radius", 1.0) > height * 0.3
-    sx = (6 if is_pill else 2) * s
-    sy = height * (0.30 if is_pill else 0.22)
-    sh = height * (0.40 if is_pill else 0.56)
+    left_round = (corners[0] > 2 * s or corners[3] > 2 * s) if corners else (radius * _THEME.get("radius", 1.0) > height * 0.3)
+    right_round = (corners[1] > 2 * s or corners[2] > 2 * s) if corners else (radius * _THEME.get("radius", 1.0) > height * 0.3)
     if _THEME.get("stripe"):
-        p.round_rect(sx - 1 * s, sy - 1 * s, 5 * s, sh + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe"], 45))
-        p.round_rect(sx, sy, 3 * s, sh, 1.5 * s, fill=_argb(_THEME["stripe"], 240))
+        if corners and not left_round:
+            p.rect(0, 0, 3 * s, height, _argb(_THEME["stripe"], 240))
+        else:
+            sx = (6 if left_round else 3) * s
+            sy = height * (0.28 if left_round else 0.22)
+            sh = height * (0.44 if left_round else 0.56)
+            p.round_rect(sx - 1 * s, sy - 1 * s, 5 * s, sh + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe"], 45))
+            p.round_rect(sx, sy, 3 * s, sh, 1.5 * s, fill=_argb(_THEME["stripe"], 240))
     if _THEME.get("stripe2"):
-        rx = width - sx - 3 * s
-        p.round_rect(rx - 1 * s, sy - 1 * s, 5 * s, sh + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe2"], 45))
-        p.round_rect(rx, sy, 3 * s, sh, 1.5 * s, fill=_argb(_THEME["stripe2"], 240))
+        if corners and not right_round:
+            p.rect(width - 3 * s, 0, 3 * s, height, _argb(_THEME["stripe2"], 240))
+        else:
+            sx2 = (6 if right_round else 3) * s
+            sy2 = height * (0.28 if right_round else 0.22)
+            sh2 = height * (0.44 if right_round else 0.56)
+            rx = width - sx2 - 3 * s
+            p.round_rect(rx - 1 * s, sy2 - 1 * s, 5 * s, sh2 + 2 * s, 2.5 * s, fill=_argb(_THEME["stripe2"], 45))
+            p.round_rect(rx, sy2, 3 * s, sh2, 1.5 * s, fill=_argb(_THEME["stripe2"], 240))
 
 
 
@@ -715,16 +713,31 @@ class _Painter:
         _gdip.GdipCreateSolidFill(argb, ctypes.byref(b))
         return b
 
-    def round_rect(self, x, y, w, h, r, fill=None, stroke=None, stroke_w=1.0):
-        r *= _THEME.get("radius", 1.0)
-        r = max(0.5, min(r, w / 2, h / 2))
-        d = r * 2
+    def round_rect(self, x, y, w, h, r, fill=None, stroke=None, stroke_w=1.0, corners=None):
+        theme_r = _THEME.get("radius", 1.0)
+        if corners is not None:
+            rtl, rtr, rbr, rbl = [0.0 if c <= 0 else max(0.5, min(c * theme_r, w / 2, h / 2)) for c in corners]
+        else:
+            rc = max(0.5, min(r * theme_r, w / 2, h / 2))
+            rtl = rtr = rbr = rbl = rc
         path = VP()
         _gdip.GdipCreatePath(0, ctypes.byref(path))
-        _gdip.GdipAddPathArc(path, F(x), F(y), F(d), F(d), F(180), F(90))
-        _gdip.GdipAddPathArc(path, F(x + w - d), F(y), F(d), F(d), F(270), F(90))
-        _gdip.GdipAddPathArc(path, F(x + w - d), F(y + h - d), F(d), F(d), F(0), F(90))
-        _gdip.GdipAddPathArc(path, F(x), F(y + h - d), F(d), F(d), F(90), F(90))
+        if rtl > 0:
+            _gdip.GdipAddPathArc(path, F(x), F(y), F(rtl * 2), F(rtl * 2), F(180), F(90))
+        else:
+            _gdip.GdipAddPathLine(path, F(x), F(y), F(x), F(y))
+        if rtr > 0:
+            _gdip.GdipAddPathArc(path, F(x + w - rtr * 2), F(y), F(rtr * 2), F(rtr * 2), F(270), F(90))
+        else:
+            _gdip.GdipAddPathLine(path, F(x + w), F(y), F(x + w), F(y))
+        if rbr > 0:
+            _gdip.GdipAddPathArc(path, F(x + w - rbr * 2), F(y + h - rbr * 2), F(rbr * 2), F(rbr * 2), F(0), F(90))
+        else:
+            _gdip.GdipAddPathLine(path, F(x + w), F(y + h), F(x + w), F(y + h))
+        if rbl > 0:
+            _gdip.GdipAddPathArc(path, F(x), F(y + h - rbl * 2), F(rbl * 2), F(rbl * 2), F(90), F(90))
+        else:
+            _gdip.GdipAddPathLine(path, F(x), F(y + h), F(x), F(y + h))
         _gdip.GdipClosePathFigure(path)
         if fill is not None:
             b = self._brush(fill)
@@ -774,6 +787,27 @@ class _Painter:
         _gdip.GdipSetPenEndCap(pen, 2)
         _gdip.GdipDrawArc(self.g, pen, F(x), F(y), F(w), F(h), F(start), F(sweep))
         _gdip.GdipDeletePen(pen)
+
+    def image_rounded(self, img_ptr, x, y, w, h, r, stroke=None, stroke_w=1.0):
+        rc = max(0.5, min(r, w / 2, h / 2))
+        d = rc * 2
+        path = VP()
+        _gdip.GdipCreatePath(0, ctypes.byref(path))
+        _gdip.GdipAddPathArc(path, F(x), F(y), F(d), F(d), F(180), F(90))
+        _gdip.GdipAddPathArc(path, F(x + w - d), F(y), F(d), F(d), F(270), F(90))
+        _gdip.GdipAddPathArc(path, F(x + w - d), F(y + h - d), F(d), F(d), F(0), F(90))
+        _gdip.GdipAddPathArc(path, F(x), F(y + h - d), F(d), F(d), F(90), F(90))
+        _gdip.GdipClosePathFigure(path)
+        _gdip.GdipSetClipPath(self.g, path, 0)
+        _gdip.GdipSetInterpolationMode(self.g, 7)
+        _gdip.GdipDrawImageRect(self.g, img_ptr, F(x), F(y), F(w), F(h))
+        _gdip.GdipResetClip(self.g)
+        if stroke is not None:
+            pen = VP()
+            _gdip.GdipCreatePen1(stroke, F(stroke_w), UNIT_PIXEL, ctypes.byref(pen))
+            _gdip.GdipDrawPath(self.g, pen, path)
+            _gdip.GdipDeletePen(pen)
+        _gdip.GdipDeletePath(path)
 
     def poly(self, pts, fill=None, stroke=None, stroke_w=1.0, closed=True):
         pf = [PointF(x, y) for x, y in pts]
@@ -934,7 +968,7 @@ def paint_model(p, model: dict, width: int, height: int, opacity: int):
             y += tile_h + TILE_GAP * s
 
 
-COMPACT_H = 34
+COMPACT_H = 36
 
 
 # convierte el modelo en segmentos de una sola linea
@@ -970,8 +1004,6 @@ def compact_segments(model: dict) -> list:
                 seg += [label("BAT"), (f" {t['battery']:.0f}%", 11.5, True, t["badge"][1], False)]
             seg.append((("   " if seg else "") + t["main"], 11, False, C_MUTED, False))
             segs.append(seg)
-        elif t["kind"] == "ping" and t["main"] != "--":
-            segs.append([label("PING"), (" " + t["main"], 11.5, True, t["main_color"], False)])
         elif t["kind"] == "fans":
             rpms = " · ".join(f"{rpm / 1000:.1f}k" for _, rpm in t["fans"])
             segs.append([label("FAN"), (" " + rpms, 11, True, C_TEXT, False)])
@@ -984,7 +1016,7 @@ def _run_font(p, size, bold):
     return p.font(size, bold, "Segoe UI Semibold" if size >= 12 else "Segoe UI")
 
 
-PILL_PAD = 6
+PILL_PAD = 5.5
 
 
 def _model_periphs(model: dict | None) -> list:
@@ -1045,20 +1077,36 @@ def _periphs_strip_width(p, periphs: list, font_fn) -> float:
     return total
 
 
+CHIP_PAD = 7.5
+CHIP_GAP = 5.0
+TEMP_DOT_W = 13.0
+FPS_DOT_W = 10.0
+
+
 def _compact_pad_x(s: float) -> float:
-    return (16 if (_THEME.get("stripe") or _THEME.get("stripe2")) else 14) * s
+    return (11 if (_THEME.get("stripe") or _THEME.get("stripe2")) else 7) * s
+
+
+def _is_fps_seg(seg) -> bool:
+    return len(seg) >= 2 and seg[1][0].strip() == "FPS"
+
+
+def _seg_inner_width(p, seg, periphs: list) -> float:
+    s = p.s
+    if periphs and seg and seg[0][0] == "PERIF":
+        return _periphs_strip_width(p, periphs, _run_font)
+    w = FPS_DOT_W * s if _is_fps_seg(seg) else 0.0
+    for text, size, bold, _, pill in seg:
+        w += p.measure(text, _run_font(p, size, bold))[0] + (TEMP_DOT_W * s if pill else 0.0)
+    return w
 
 
 def compact_width(p, segs, model: dict | None = None) -> int:
     s = p.s
     periphs = _model_periphs(model)
-    total = _compact_pad_x(s) * 2 + max(0, len(segs) - 1) * 19 * s
+    total = _compact_pad_x(s) * 2 + max(0, len(segs) - 1) * CHIP_GAP * s
     for seg in segs:
-        if periphs and seg and seg[0][0] == "PERIF":
-            total += _periphs_strip_width(p, periphs, _run_font)
-            continue
-        for text, size, bold, _, pill in seg:
-            total += p.measure(text, _run_font(p, size, bold))[0] + (PILL_PAD * 2 + 4) * s * pill
+        total += _seg_inner_width(p, seg, periphs) + CHIP_PAD * 2 * s
     return int(round(total))
 
 
@@ -1071,65 +1119,85 @@ def _tile_ring_map(model: dict | None) -> dict[str, float]:
     return out
 
 
-def paint_compact(p, segs, width: int, height: int, opacity: int, model: dict | None = None):
+def paint_compact(p, segs, width: int, height: int, opacity: int, model: dict | None = None, corner: str | None = None):
     s = p.s
     periphs = _model_periphs(model)
     rings = _tile_ring_map(model)
-    _paint_frame(p, width, height, opacity, (height - 1) / 2)
+    _paint_frame(p, width, height, opacity, (height - 1) / 2, corner=corner)
     x = _compact_pad_x(s)
+    chip_h = height - 10 * s
+    chip_y = 5 * s
+    chip_r = 7.5 * s
     for i, seg in enumerate(segs):
         if i:
-            # punto separador sutil estilo consola en lugar de barra vertical tosca
-            p.round_rect(x + 8.25 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb((255, 255, 255), 85))
-            x += 19 * s
-        if periphs and seg and seg[0][0] == "PERIF":
+            x += CHIP_GAP * s
+        inner_w = _seg_inner_width(p, seg, periphs)
+        chip_w = inner_w + CHIP_PAD * 2 * s
+        is_fps = _is_fps_seg(seg)
+        seg_label = seg[0][0] if seg else ""
+        # detecta si el bloque termico esta en alerta para teñir sutilmente toda su micro-capsula
+        alert_col = next((col for _, _, _, col, pill in seg if pill and col in (C_WARN, C_HOT)), None)
+        if is_fps:
+            fps_col = seg[0][3] if seg else C_OK
+            ac = fps_col if fps_col in (C_WARN, C_HOT) else _THEME.get("accent", C_OK)
+            p.round_rect(x, chip_y, chip_w, chip_h, chip_r,
+                         fill=_argb(ac, 24), stroke=_argb(ac, 68), stroke_w=max(0.85, 0.9 * s))
+        elif alert_col is not None:
+            p.round_rect(x, chip_y, chip_w, chip_h, chip_r,
+                         fill=_argb(alert_col, 28), stroke=_argb(alert_col, 95), stroke_w=max(0.85, 0.95 * s))
+        else:
+            p.round_rect(x, chip_y, chip_w, chip_h, chip_r,
+                         fill=_argb((255, 255, 255), 12), stroke=_argb((255, 255, 255), 22), stroke_w=max(0.75, 0.8 * s))
+
+        cx = x + CHIP_PAD * s
+        if periphs and seg and seg_label == "PERIF":
             for idx, item in enumerate(periphs):
                 if idx:
-                    p.round_rect(x + 5 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb((255, 255, 255), 70))
-                    x += 12.5 * s
-                ic_w = _paint_periph_icon(p, item["kind"], x, height / 2, _argb(item["color"]))
-                x += ic_w + 4 * s
+                    p.round_rect(cx + 5 * s, height / 2 - 1.25 * s, 2.5 * s, 2.5 * s, 1.25 * s, _argb((255, 255, 255), 70))
+                    cx += 12.5 * s
+                ic_w = _paint_periph_icon(p, item["kind"], cx, height / 2, _argb(item["color"]))
+                cx += ic_w + 4 * s
                 f_pct = _run_font(p, 11.5, True)
                 txt = f"{item['pct']}%"
                 _, th = p.measure(txt, f_pct)
-                x += p.text(txt, f_pct, _argb(item["color"]), x, (height - th) / 2)
+                cx += p.text(txt, f_pct, _argb(item["color"]), cx, (height - th) / 2)
+            x += chip_w
             continue
-        seg_label = seg[0][0] if seg else ""
-        val_x0 = None
-        for idx, (text, size, bold, color, pill) in enumerate(seg):
+
+        if is_fps:
+            dot_c = seg[0][3] if seg else C_OK
+            p.round_rect(cx - 1 * s, height / 2 - 3.5 * s, 7 * s, 7 * s, 3.5 * s, fill=_argb(dot_c, 55))
+            p.round_rect(cx, height / 2 - 2.5 * s, 5 * s, 5 * s, 2.5 * s, fill=_argb(dot_c, 245))
+            cx += FPS_DOT_W * s
+
+        for text, size, bold, color, pill in seg:
             f = _run_font(p, size, bold)
             w, h = p.measure(text, f)
-            # solo etiquetas y unidades chicas bajan levemente; valores principales quedan centrados en la barra
-            dy = (0.8 * s) if size <= 9.5 else 0
+            dy = (0.7 * s) if size <= 9.5 else 0
             if pill:
-                # pastilla suave con realce termico si entra en alerta
-                x += 4 * s
-                ph = height * 0.56
-                pw = w + PILL_PAD * 2 * s
-                py = (height - ph) / 2
-                hot_alert = color in (C_WARN, C_HOT)
-                if hot_alert:
-                    p.round_rect(x - 1 * s, py - 1 * s, pw + 2 * s, ph + 2 * s, (ph + 2 * s) / 2,
-                                 stroke=_argb(color, 55), stroke_w=max(1.5, 1.8 * s))
-                p.round_rect(x, py, pw, ph, ph / 2,
-                             fill=_argb(color, 52 if hot_alert else 34),
-                             stroke=_argb(color, 165 if hot_alert else 85),
-                             stroke_w=max(0.85, (1.1 if hot_alert else 0.85) * s))
-                p.text(text, f, _argb(color), x + PILL_PAD * s, (height - h) / 2)
-                x += pw
+                # punto luminoso de estado termico + numero limpio sin ovalos anticuados
+                cx += 4.5 * s
+                p.round_rect(cx - 1 * s, height / 2 - 3.5 * s, 7 * s, 7 * s, 3.5 * s, fill=_argb(color, 55))
+                p.round_rect(cx, height / 2 - 2.5 * s, 5 * s, 5 * s, 2.5 * s, fill=_argb(color, 245))
+                cx += 8.5 * s
+                num_col = color if color in (C_WARN, C_HOT) else C_TEXT
+                p.text(text, f, _argb(num_col), cx, (height - h) / 2)
+                cx += w
             else:
-                if idx == 1 and seg_label in rings:
-                    val_x0 = x + 3 * s
-                x += p.text(text, f, _argb(color), x, (height - h) / 2 + dy)
-        if seg_label in rings and val_x0 is not None and x - val_x0 >= 8 * s:
+                txt_col = C_TEXT if (is_fps and size >= 14 and color == C_OK) else color
+                cx += p.text(text, f, _argb(txt_col), cx, (height - h) / 2 + dy)
+
+        if seg_label in rings:
             frac = rings[seg_label]
-            bar_w = x - val_x0
-            bar_h = max(1.5, 1.6 * s)
-            bar_y = height - 4.2 * s
+            bar_x = x + 6 * s
+            bar_w = max(8 * s, chip_w - 12 * s)
+            bar_h = max(1.5, 1.5 * s)
+            bar_y = chip_y + chip_h - 3.2 * s
             bar_col = C_HOT if frac >= 0.90 else (C_WARN if frac >= 0.78 else _THEME.get("accent", C_ACCENT))
-            p.round_rect(val_x0, bar_y, bar_w, bar_h, bar_h / 2, fill=_argb((255, 255, 255), 28))
+            p.round_rect(bar_x, bar_y, bar_w, bar_h, bar_h / 2, fill=_argb((255, 255, 255), 24))
             if frac > 0.02:
-                p.round_rect(val_x0, bar_y, max(bar_h, bar_w * frac), bar_h, bar_h / 2, fill=_argb(bar_col, 220))
+                p.round_rect(bar_x, bar_y, max(bar_h, bar_w * frac), bar_h, bar_h / 2, fill=_argb(bar_col, 230))
+        x += chip_w
 
 
 INTEG_H = 24
@@ -1170,10 +1238,6 @@ def integrated_segments(model: dict) -> list:
                 seg += [label("BAT"), (f" {t['battery']:.0f}%", 11.5, True, t["badge"][1])]
             seg.append((("  " if seg else "") + t["main"], 10.5, False, C_MUTED))
             segs.append(seg)
-        elif t["kind"] == "ping" and t["main"] != "--":
-            main = t["main"]
-            color = _alert(t["badge"][1]) if t.get("badge") else C_TEXT
-            segs.append([label("PING"), (" " + main.replace(" ms", ""), 12.5, True, color), (" ms", 9, False, C_MUTED)])
         elif t["kind"] == "fans":
             rpms = "·".join(f"{rpm / 1000:.1f}k" for _, rpm in t["fans"])
             segs.append([label("FAN"), (" " + rpms, 10.5, False, C_MUTED)])
@@ -1486,7 +1550,9 @@ class GameOverlay:
     def _visible_wanted(self, fps) -> bool:
         if not self.config["enabled"] or not self.config["items"]:
             return False
-        if self.config["only_games"] and self.fps and self.fps.available and not self.fps.error:
+        if self.config["only_games"]:
+            if not self.fps or not self.fps.available or self.fps.error:
+                return False
             # mantiene el overlay unos segundos para no parpadear en pantallas de carga
             if is_game(fps):
                 self._game_seen = time.time()
@@ -1502,14 +1568,8 @@ class GameOverlay:
             if _user32.IsWindowVisible(self.hwnd):
                 _user32.ShowWindow(self.hwnd, SW_HIDE)
             return
-        net = None
-        if self.get_net and "ping" in self.config["items"]:
-            try:
-                net = self.get_net()
-            except Exception:
-                net = None
         self.model = build_model(tel, fps if "fps" in self.config["items"] else None,
-                                 self.config["items"], self._fps_note(), self._history, net,
+                                 self.config["items"], self._fps_note(), self._history, None,
                                  time.strftime("%H:%M"))
         if self.model["fps"] is None and not self.model["tiles"]:
             _user32.ShowWindow(self.hwnd, SW_HIDE)
@@ -1543,7 +1603,7 @@ class GameOverlay:
             width = int(round(264 * s))
             height = model_height(self.model, s)
         self._size = (width, height)
-        margin = int(16 * dpi / 96)
+        margin = 0
         r = mi.rcMonitor
         x, y = overlay_position(self.config["corner"], (r.left, r.top, r.right, r.bottom), width, height, margin)
         self._render(x, y, width, height, s)
@@ -1588,7 +1648,8 @@ class GameOverlay:
                 if self.config.get("style") == "integrated":
                     paint_integrated(painter, self._segs, width, height, self.config["opacity"], self.model)
                 elif self.config.get("style") == "compact":
-                    paint_compact(painter, self._segs, width, height, self.config["opacity"], self.model)
+                    paint_compact(painter, self._segs, width, height, self.config["opacity"], self.model,
+                                  corner=self.config.get("corner"))
                 else:
                     paint_model(painter, self.model, width, height, self.config["opacity"])
             finally:
