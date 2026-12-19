@@ -167,8 +167,9 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             hud = _ve().spotify_hud
             cfg = hud.get_config()
             cfg["track"] = spotify_overlay.read_spotify_state(use_gsmtc=bool(cfg.get("enabled")))
-            vol, _ = spotify_overlay.get_spotify_volume()
+            vol, _, muted = spotify_overlay.get_spotify_audio_state()
             cfg["volume"] = vol
+            cfg["muted"] = muted
             self._send_json(cfg)
         elif path == "/api/update":
             self._send_json(_ve().update_checker.get_state())
@@ -414,6 +415,8 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             act = data.get("action") if isinstance(data, dict) else None
             if act in ("prev", "play", "next"):
                 spotify_overlay.control_spotify_transport(act)
+            elif act == "volmute":
+                spotify_overlay.toggle_spotify_mute()
             elif act == "voldown":
                 spotify_overlay.adjust_spotify_volume(-0.05)
             elif act == "volup":
@@ -422,8 +425,9 @@ class VortexHttpHandler(SimpleHTTPRequestHandler):
             if act:
                 hud._poke()
             cfg["track"] = spotify_overlay.read_spotify_state(use_gsmtc=bool(cfg.get("enabled") or act))
-            vol, _ = spotify_overlay.get_spotify_volume()
+            vol, _, muted = spotify_overlay.get_spotify_audio_state()
             cfg["volume"] = vol
+            cfg["muted"] = muted
             self._send_json(cfg)
         elif self.path == "/api/gamemode":
             self._send_json(_ve().gamemode.set_enabled(bool(data.get("enabled"))))

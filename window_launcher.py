@@ -7,8 +7,15 @@ from ctypes import wintypes
 import threading
 import subprocess
 
+try:
+    import webview
+except Exception:
+    webview = None
+
 CREATE_NO_WINDOW = 0x08000000
 PORT = 8765
+_native_window = None
+_allow_close = False
 
 
 def is_admin() -> bool:
@@ -97,7 +104,15 @@ def _find_suite_window_hwnd():
 
 
 def close_all_suite_windows():
-    """Cierra todas las ventanas y procesos de Edge dedicados al perfil de VortexCore Hub."""
+    """Cierra la ventana nativa pywebview y cualquier proceso Edge dedicado al perfil de VortexCore Hub."""
+    global _allow_close, _native_window
+    _allow_close = True
+    if _native_window is not None:
+        try:
+            _native_window.destroy()
+        except Exception:
+            pass
+        _native_window = None
     try:
         user32 = ctypes.windll.user32
         hwnds = []
@@ -239,6 +254,83 @@ def focus_existing_window() -> bool:
     return False
 
 
+def _prune_profile_junk(user_data: str) -> None:
+    """Elimina cachés y volcados pesados acumulados en el perfil Edge sin tocar preferencias."""
+    import shutil
+    targets = (
+        os.path.join(user_data, "Crashpad", "reports"),
+        os.path.join(user_data, "BrowserMetrics"),
+        os.path.join(user_data, "GrShaderCache"),
+        os.path.join(user_data, "ShaderCache"),
+        os.path.join(user_data, "Default", "Code Cache"),
+        os.path.join(user_data, "Default", "GPUCache"),
+        os.path.join(user_data, "Default", "Service Worker", "CacheStorage"),
+    )
+    for d in targets:
+        if os.path.isdir(d):
+            try:
+                shutil.rmtree(d, ignore_errors=True)
+            except Exception:
+                pass
+
+
+def _hub_url() -> str:
+    try:
+        _build_tag = int(os.path.getmtime(os.path.join(get_app_dir(), "vortex-hub", "app.js")))
+    except Exception:
+        _build_tag = int(time.time())
+    return f"http://127.0.0.1:{PORT}/?v={APP_VERSION}&b={_build_tag}"
+
+
+def run_native_loop(is_minimized: bool = False) -> bool:
+    """Inicia la ventana nativa WebView2 embebida con pywebview en el hilo principal."""
+    global _native_window, _allow_close
+    if webview is None:
+        return False
+    wv_dir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "WebView2")
+    os.makedirs(wv_dir, exist_ok=True)
+    ico_path = os.path.join(get_app_dir(), "vortex_icon.ico")
+    try:
+        win = webview.create_window(
+            "VortexCore Hub",
+            url=_hub_url(),
+            width=1260,
+            height=820,
+            min_size=(960, 620),
+            background_color="#070a10",
+            hidden=bool(is_minimized),
+        )
+        _native_window = win
+        _allow_close = False
+
+        def _on_closing():
+            if not _allow_close:
+                try:
+                    win.hide()
+                except Exception:
+                    pass
+                return False
+            return True
+
+        def _on_loaded():
+            hwnd = _find_suite_window_hwnd()
+            if hwnd:
+                apply_window_icon(hwnd)
+
+        win.events.closing += _on_closing
+        win.events.loaded += _on_loaded
+        webview.start(
+            gui="edgechromium",
+            private_mode=False,
+            storage_path=wv_dir,
+            icon=ico_path if os.path.isfile(ico_path) else None,
+        )
+        return True
+    except Exception:
+        _native_window = None
+        return False
+
+
 def launch_native_window():
     if focus_existing_window():
         return
@@ -248,15 +340,11 @@ def launch_native_window():
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     ]
     edge_exe = next((p for p in edge_paths if os.path.isfile(p)), "msedge.exe")
-    # la version + mtime en la url obligan a edge a pedir siempre la interfaz nueva
-    try:
-        _build_tag = int(os.path.getmtime(os.path.join(get_app_dir(), "vortex-hub", "app.js")))
-    except Exception:
-        _build_tag = int(time.time())
-    url = f"http://127.0.0.1:{PORT}/?v={APP_VERSION}&b={_build_tag}"
+    url = _hub_url()
     user_data = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VortexCoreHub", "Profile")
     os.makedirs(user_data, exist_ok=True)
     _refresh_edge_icon_cache(user_data)
+    threading.Thread(target=_prune_profile_junk, args=(user_data,), daemon=True).start()
 
     args = [
         edge_exe,
@@ -325,6 +413,15 @@ def launch_or_focus_window():
     """
     global _last_launch_time
     with _launch_lock:
+        if _native_window is not None:
+            try:
+                _native_window.show()
+                _native_window.restore()
+            except Exception:
+                pass
+            focus_existing_window()
+            return
+
         # 1. si la ventana ya existe, enfocarla de inmediato
         if focus_existing_window():
             return

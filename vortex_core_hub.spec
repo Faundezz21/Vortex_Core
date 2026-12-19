@@ -11,7 +11,7 @@ project_dir = os.path.abspath(SPECPATH)
 extra_datas = []
 extra_binaries = []
 extra_hiddenimports = []
-for _pkg in ('HardwareMonitor', 'pythonnet', 'clr_loader'):
+for _pkg in ('HardwareMonitor', 'pythonnet', 'clr_loader', 'webview'):
     try:
         _d, _b, _h = collect_all(_pkg)
         extra_datas += _d
@@ -93,6 +93,7 @@ a = Analysis(
         'HardwareMonitor.Hardware',
         'pythonnet',
         'clr_loader',
+        'webview',
         'cffi',
         'ctypes',
         'ctypes.wintypes',

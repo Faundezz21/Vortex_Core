@@ -314,7 +314,7 @@ class UpdateChecker:
                     **prev_state,
                     "status": "update",
                     "current": self.current,
-                    "latest": prev_state.get("latest") or "7.15.0",
+                    "latest": prev_state.get("latest") or "7.16.0",
                     "notes": prev_state.get("notes") or [
                         "Descarga automática en segundo plano desde GitHub Releases",
                         "Verificación criptográfica de integridad SHA-256",

@@ -50,6 +50,91 @@ def set_windows_power_overlay(guid_str: str) -> bool:
 
 # 1. deteccion dinamica de hardware real (especificaciones de silicio)
 
+def apply_thermal_hysteresis(raw_temp: float, prev_eff: float | None, band: float = 2.5) -> float:
+    """Histéresis asimétrica: sube al instante ante calor y evita oscilaciones al enfriar."""
+    t = float(raw_temp)
+    if prev_eff is None or t >= prev_eff:
+        return t
+    if t <= prev_eff - band:
+        return t
+    return float(prev_eff)
+
+
+class _PersistentPsWorker:
+    """Mantiene una sesión PowerShell oculta para consultas WMI frecuentes sin abrir procesos por ciclo."""
+
+    _LOOP_SCRIPT = (
+        "[Console]::InputEncoding=[System.Text.Encoding]::UTF8;"
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
+        "while($null -ne ($line=[Console]::In.ReadLine())){"
+        "$parts=$line -split '\\|',3;"
+        "$kind=$parts[0];"
+        "try{"
+        "if($kind -eq 'SCRIPT'){$out=(& $parts[1] -Mode query 2>&1|Out-String)}"
+        "elseif($kind -eq 'OEM'){$out=(& $parts[1] -Brand $parts[2] -Mode query 2>&1|Out-String)}"
+        "elseif($kind -eq 'ACPI'){$t=Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue|Select-Object -First 1;$out=if($t){[string][int](($t.CurrentTemperature-2732)/10)}else{''}}"
+        "else{$out=''}"
+        "}catch{$out=$_.Exception.Message};"
+        "$b64=[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes([string]$out));"
+        "[Console]::Out.WriteLine(('OK:' + $b64));[Console]::Out.Flush()}"
+    )
+
+    def __init__(self):
+        self._proc = None
+        self._lock = threading.Lock()
+
+    def _ensure(self) -> bool:
+        if self._proc is not None and self._proc.poll() is None:
+            return True
+        try:
+            self._proc = subprocess.Popen(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", self._LOOP_SCRIPT],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            return True
+        except Exception:
+            self._proc = None
+            return False
+
+    def query(self, cmd_line: str) -> tuple[bool, str]:
+        import base64
+        with self._lock:
+            if not self._ensure():
+                return False, ""
+            try:
+                self._proc.stdin.write(cmd_line + "\n")
+                self._proc.stdin.flush()
+                raw_line = self._proc.stdout.readline()
+                if not raw_line:
+                    self.stop()
+                    return False, ""
+                raw_line = raw_line.strip()
+                if not raw_line.startswith("OK:"):
+                    self.stop()
+                    return False, ""
+                b64 = raw_line[3:]
+                out = base64.b64decode(b64).decode("utf-8", "replace") if b64 else ""
+                return True, out
+            except Exception:
+                self.stop()
+                return False, ""
+
+    def stop(self):
+        proc, self._proc = self._proc, None
+        if proc is not None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+
+
 class FanLog:
     MAX_BYTES = 256 * 1024
 
@@ -163,6 +248,9 @@ class VortexCoreManager:
         self.oem_fan_script = os.path.join(get_app_dir(), "oem_fan_controller.ps1")
         self._acer_wmi_ok = True
         self._oem_wmi_ok = True
+        self._ps_worker = _PersistentPsWorker()
+        self._manual_c_eff = None
+        self._manual_g_eff = None
         self._acer_last_manual = None
         self.current_profile = "DEFAULT"
         self.fan_mode = "AUTO"
@@ -336,7 +424,9 @@ class VortexCoreManager:
         try:
             native_fresh = (time.monotonic() - self._native_cpu_ts) < 2.5
             if self.system_specs.get("is_hp", False):
-                ok, out = self._run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", self.fan_script, "-Mode", "query"])
+                ok, out = self._ps_worker.query(f"SCRIPT|{self.fan_script}")
+                if not ok:
+                    ok, out = self._run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", self.fan_script, "-Mode", "query"])
                 if ok and "CPU_TEMP=" in out:
                     for item in out.strip().splitlines()[-1].split("|"):
                         try:
@@ -351,7 +441,9 @@ class VortexCoreManager:
                         elif k == "FAN2_RPM" and v > 0:
                             self.telemetry["fan2_rpm"] = v
             elif self.system_specs.get("is_acer", False) and self._acer_wmi_ok:
-                ok, out = self._run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", self.acer_fan_script, "-Mode", "query"])
+                ok, out = self._ps_worker.query(f"SCRIPT|{self.acer_fan_script}")
+                if not ok:
+                    ok, out = self._run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", self.acer_fan_script, "-Mode", "query"])
                 if "NO_WMI:" in out:
                     self._acer_wmi_ok = False
                 elif ok and "CPU_TEMP=" in out:
@@ -375,10 +467,12 @@ class VortexCoreManager:
                     else "asus" if self.system_specs.get("is_asus")
                     else "dell"
                 )
-                ok, out = self._run_cmd([
-                    "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                    "-File", self.oem_fan_script, "-Brand", oem_brand, "-Mode", "query",
-                ])
+                ok, out = self._ps_worker.query(f"OEM|{self.oem_fan_script}|{oem_brand}")
+                if not ok:
+                    ok, out = self._run_cmd([
+                        "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                        "-File", self.oem_fan_script, "-Brand", oem_brand, "-Mode", "query",
+                    ])
                 if "NO_WMI:" in out:
                     self._oem_wmi_ok = False
                     self.telemetry["fans_readable"] = False
@@ -396,8 +490,10 @@ class VortexCoreManager:
                         elif k == "FAN2_RPM" and v > 0:
                             self.telemetry["fan2_rpm"] = v
             elif not native_fresh:
-                ok, out = self._run_cmd(["powershell", "-NoProfile", "-Command",
-                    "$t=Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1; if($t){[int](($t.CurrentTemperature-2732)/10)}"])
+                ok, out = self._ps_worker.query("ACPI")
+                if not ok:
+                    ok, out = self._run_cmd(["powershell", "-NoProfile", "-Command",
+                        "$t=Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1; if($t){[int](($t.CurrentTemperature-2732)/10)}"])
                 if ok and out.strip().lstrip("-").isdigit():
                     v = int(out.strip())
                     if 0 < v <= 115:
@@ -838,8 +934,10 @@ class VortexCoreManager:
                     if counters.get("gpu_vram_mb") is not None and self.telemetry.get("gpu_vram_mb") is None:
                         self.telemetry["gpu_vram_mb"] = counters["gpu_vram_mb"]
 
-                # 3. gpu nvidia en segundo plano (10s si lhm ya lee la gpu, 2s si es respaldo)
-                gpu_interval = 20 if (time.monotonic() - self._native_gpu_ts) < 12.0 else 4
+                # 3. gpu nvidia en segundo plano (30s si lhm ya lee la gpu y hay metadata, 2s si es respaldo)
+                gpu_native_ok = (time.monotonic() - self._native_gpu_ts) < 12.0
+                has_gpu_meta = self.telemetry.get("gpu_vram_mb") is not None
+                gpu_interval = 60 if (gpu_native_ok and has_gpu_meta) else (20 if gpu_native_ok else 4)
                 if tick % gpu_interval == 0 and self._has_nvidia_smi and not self._nvidia_busy:
                     self._nvidia_busy = True
                     threading.Thread(target=self._refresh_nvidia_smi, daemon=True).start()
@@ -895,6 +993,10 @@ class VortexCoreManager:
                         c_t = g_t if g_t is not None else 0
                     if g_t is None:
                         g_t = c_t
+                    self._manual_c_eff = apply_thermal_hysteresis(c_t, self._manual_c_eff)
+                    self._manual_g_eff = apply_thermal_hysteresis(g_t, self._manual_g_eff)
+                    c_t = self._manual_c_eff
+                    g_t = self._manual_g_eff
 
                     def _interp_curve(temp_val, curve_pts):
                         if not curve_pts or len(curve_pts) < 8:
@@ -938,6 +1040,8 @@ class VortexCoreManager:
                                 self.set_fan("auto")
                 else:
                     self._acer_last_manual = None
+                    self._manual_c_eff = None
+                    self._manual_g_eff = None
                     self.telemetry["fan_target_pct"] = None
 
                 self.telemetry["current_profile"] = self.current_profile

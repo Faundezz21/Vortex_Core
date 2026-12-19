@@ -278,41 +278,54 @@ def _apply_trigger(val: int, hair_triggers: bool = False) -> int:
     return v
 
 
+def _report_offset(data: bytes) -> int | None:
+    """Devuelve el desplazamiento de bytes para reportes DualSense BT (0x31) o USB (0x01)."""
+    if not data:
+        return None
+    if data[0] == 0x31 and len(data) >= 55:
+        return 0
+    if data[0] == 0x01 and len(data) >= 64:
+        return -1
+    return None
+
+
 def dualsense_to_ds4_report(data: bytes, deadzone_pct: int = 0, curve: str = "linear",
                            hair_triggers: bool = False, invert_y: bool = False) -> DS4_REPORT | None:
-    """Convierte un reporte Bluetooth completo (0x31, >=55 bytes) a DS4_REPORT (botones PlayStation)."""
-    if not data or data[0] != 0x31 or len(data) < 55:
+    """Convierte un reporte DualSense BT (0x31) o USB (0x01) a DS4_REPORT (botones PlayStation)."""
+    off = _report_offset(data)
+    if off is None:
         return None
-    b0, b1, b2 = data[9], data[10], data[11]
+    b0, b1, b2 = data[9 + off], data[10 + off], data[11 + off]
     special = 0
     if b2 & 0x01:
         special |= 0x01  # PS
     if b2 & 0x02:
         special |= 0x02  # Touchpad click
     return DS4_REPORT(
-        bThumbLX=_apply_deadzone_byte(data[2], deadzone_pct, curve, False),
-        bThumbLY=_apply_deadzone_byte(data[3], deadzone_pct, curve, invert_y),
-        bThumbRX=_apply_deadzone_byte(data[4], deadzone_pct, curve, False),
-        bThumbRY=_apply_deadzone_byte(data[5], deadzone_pct, curve, invert_y),
+        bThumbLX=_apply_deadzone_byte(data[2 + off], deadzone_pct, curve, False),
+        bThumbLY=_apply_deadzone_byte(data[3 + off], deadzone_pct, curve, invert_y),
+        bThumbRX=_apply_deadzone_byte(data[4 + off], deadzone_pct, curve, False),
+        bThumbRY=_apply_deadzone_byte(data[5 + off], deadzone_pct, curve, invert_y),
         wButtons=b0 | (b1 << 8),
         bSpecial=special,
-        bTriggerL=_apply_trigger(data[6], hair_triggers),
-        bTriggerR=_apply_trigger(data[7], hair_triggers),
+        bTriggerL=_apply_trigger(data[6 + off], hair_triggers),
+        bTriggerR=_apply_trigger(data[7 + off], hair_triggers),
     )
 
 
 def dualsense_to_xusb_report(data: bytes, deadzone_pct: int = 0, curve: str = "linear",
                             hair_triggers: bool = False, invert_y: bool = False) -> XUSB_REPORT | None:
-    """Convierte un reporte Bluetooth completo (0x31, >=55 bytes) a XUSB_REPORT."""
-    if not data or data[0] != 0x31 or len(data) < 55:
+    """Convierte un reporte DualSense BT (0x31) o USB (0x01) a XUSB_REPORT."""
+    off = _report_offset(data)
+    if off is None:
         return None
 
-    lx = _apply_deadzone_short((data[2] - 128) * 256, deadzone_pct, curve, False)
-    ly = _apply_deadzone_short((127 - data[3]) * 256, deadzone_pct, curve, invert_y)
-    rx = _apply_deadzone_short((data[4] - 128) * 256, deadzone_pct, curve, False)
-    ry = _apply_deadzone_short((127 - data[5]) * 256, deadzone_pct, curve, invert_y)
+    lx = _apply_deadzone_short((data[2 + off] - 128) * 256, deadzone_pct, curve, False)
+    ly = _apply_deadzone_short((127 - data[3 + off]) * 256, deadzone_pct, curve, invert_y)
+    rx = _apply_deadzone_short((data[4 + off] - 128) * 256, deadzone_pct, curve, False)
+    ry = _apply_deadzone_short((127 - data[5 + off]) * 256, deadzone_pct, curve, invert_y)
 
-    b0, b1, b2 = data[9], data[10], data[11]
+    b0, b1, b2 = data[9 + off], data[10 + off], data[11 + off]
     buttons = _DPAD_MAP.get(b0 & 0x0F, 0)
     if b0 & 0x10:
         buttons |= 0x4000  # Square -> X
@@ -339,8 +352,8 @@ def dualsense_to_xusb_report(data: bytes, deadzone_pct: int = 0, curve: str = "l
 
     return XUSB_REPORT(
         wButtons=buttons,
-        bLeftTrigger=_apply_trigger(data[6], hair_triggers),
-        bRightTrigger=_apply_trigger(data[7], hair_triggers),
+        bLeftTrigger=_apply_trigger(data[6 + off], hair_triggers),
+        bRightTrigger=_apply_trigger(data[7 + off], hair_triggers),
         sThumbLX=lx,
         sThumbLY=ly,
         sThumbRX=rx,
@@ -1212,11 +1225,12 @@ class DualSenseBridge:
         while not self._stop_ev.is_set():
             self._poll_auto_game_triggers()
             dll_path = find_vigem_dll()
-            bt_path = _find_bt_dualsense_path()
-            if not self.enabled or self.mode == "off" or not is_vigembus_installed() or not dll_path or not bt_path:
+            all_paths = _find_all_dualsense_paths()
+            dev_path = _find_bt_dualsense_path() or (all_paths[0] if all_paths else None)
+            if not self.enabled or self.mode == "off" or not is_vigembus_installed() or not dll_path or not dev_path:
                 self.active = False
-                # aunque el puente vigem no este activo (o el mando este por usb), mantenemos leds y telemetria
-                paths = _find_all_dualsense_paths()
+                # aunque el puente vigem no este activo, mantenemos leds y telemetria si hay mando conectado
+                paths = all_paths
                 if paths:
                     p0 = paths[0]
                     is_bt = "{00001124" in p0.lower()
@@ -1271,15 +1285,16 @@ class DualSenseBridge:
                     self._stop_ev.wait(0.25)
                 continue
 
-            self._last_bt_path = bt_path
-            self._bridge_session(dll_path, bt_path, self.mode)
+            self._last_bt_path = dev_path
+            self._bridge_session(dll_path, dev_path, self.mode)
             self.active = False
             self._led_dirty = True
             self._last_led_rgb = None
             usb_bt_led_confirmed = False
             self._stop_ev.wait(0.15)
 
-    def _bridge_session(self, dll_path: str, bt_path: str, active_mode: str) -> None:
+    def _bridge_session(self, dll_path: str, dev_path: str, active_mode: str) -> None:
+        is_bt = "{00001124" in dev_path.lower()
         vigem = None
         client = None
         target = None
@@ -1317,9 +1332,10 @@ class DualSenseBridge:
             vigem.vigem_disconnect.argtypes = [ctypes.c_void_p]
             vigem.vigem_free.argtypes = [ctypes.c_void_p]
 
-            # activar modo completo 0x31 en el dualsense bluetooth
-            hw_sensors.dualsense_request_full_mode(bt_path)
-            time.sleep(0.05)
+            # activar modo completo 0x31 solo en bluetooth (usb ya entrega reporte 0x01 completo)
+            if is_bt:
+                hw_sensors.dualsense_request_full_mode(dev_path)
+                time.sleep(0.05)
             self._apply_leds_now(force_reset=True)
             first_031_led_sent = False
 
@@ -1327,7 +1343,7 @@ class DualSenseBridge:
             prev_tp_xy = None
             prev_tp_click = False
 
-            h = k32.CreateFileW(bt_path, 0x80000000, 0x3, None, 3, 0x40000000, None)
+            h = k32.CreateFileW(dev_path, 0x80000000, 0x3, None, 3, 0x40000000, None)
             if not h or h == wintypes.HANDLE(-1).value:
                 h = None
                 return
@@ -1364,11 +1380,12 @@ class DualSenseBridge:
                     if live is not None:
                         self.live_state = live
                         self._track_activity(live)
-                    if self.touchpad_mouse and active_mode == "ds4" and len(rep) >= 38 and rep[0] == 0x31:
-                        tp_active = (rep[34] & 0x80) == 0
+                    tp_off = _report_offset(rep)
+                    if self.touchpad_mouse and active_mode == "ds4" and tp_off is not None and len(rep) >= (38 + tp_off):
+                        tp_active = (rep[34 + tp_off] & 0x80) == 0
                         if tp_active:
-                            tx = rep[35] | ((rep[36] & 0x0F) << 8)
-                            ty = ((rep[36] & 0xF0) >> 4) | (rep[37] << 4)
+                            tx = rep[35 + tp_off] | ((rep[36 + tp_off] & 0x0F) << 8)
+                            ty = ((rep[36 + tp_off] & 0xF0) >> 4) | (rep[37 + tp_off] << 4)
                             if prev_tp_xy is not None:
                                 dx = int(round((tx - prev_tp_xy[0]) * 0.55))
                                 dy = int(round((ty - prev_tp_xy[1]) * 0.55))
@@ -1377,7 +1394,7 @@ class DualSenseBridge:
                             prev_tp_xy = (tx, ty)
                         else:
                             prev_tp_xy = None
-                        tp_click = bool(rep[11] & 0x02)
+                        tp_click = bool(rep[11 + tp_off] & 0x02)
                         if tp_click != prev_tp_click:
                             u32.mouse_event(0x0002 if tp_click else 0x0004, 0, 0, 0, 0)
                             prev_tp_click = tp_click
@@ -1399,10 +1416,10 @@ class DualSenseBridge:
                         if xusb is not None:
                             vigem.vigem_target_x360_update(client, target, xusb)
 
-                    parsed = hw_sensors.parse_dualsense_report(rep, bluetooth=True)
+                    parsed = hw_sensors.parse_dualsense_report(rep, bluetooth=is_bt)
                     self._poll_auto_game_triggers()
                     if parsed and parsed.get("mode") == "full":
-                        parsed["bluetooth"] = True
+                        parsed["bluetooth"] = is_bt
                         hw_sensors._ds_cache.update(at=time.time(), value=parsed)
                         bat_pct = parsed.get("percent")
                         if not first_031_led_sent or self._led_dirty:
