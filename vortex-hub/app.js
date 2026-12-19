@@ -134,7 +134,7 @@ document.querySelectorAll(".nav-item").forEach(btn => {
       refreshAudioDevices();
       refreshApoStatus();
       if (!audioMixerInterval) {
-        audioMixerInterval = setInterval(refreshAudioMixer, 3500);
+        audioMixerInterval = setInterval(() => { if (!document.hidden) refreshAudioMixer(); }, 3500);
       }
     } else {
       if (audioMixerInterval) {
@@ -1389,25 +1389,35 @@ window.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => splash.remove(), 380);
     }, 180);
   }
-  logConsole("VortexCore Hub v7.15.0 listo. Leyendo sensores...");
+  logConsole("VortexCore Hub v7.16.0 listo. Leyendo sensores...");
   initAllManualSliders();
   initManualFanCurve();
   loadManualPreset("mode1");
+  const whenVisible = fn => () => { if (!document.hidden) fn(); };
   updateTelemetry();
   loadNetworkApps();
-  setInterval(loadNetworkApps, 2000);
+  setInterval(whenVisible(loadNetworkApps), 2000);
   checkAutostart();
   loadOverlayConfig();
   loadUpdateState();
-  setInterval(loadUpdateState, 60000);
+  setInterval(whenVisible(loadUpdateState), 60000);
   loadGameMode();
-  setInterval(loadGameMode, 5000);
+  setInterval(whenVisible(loadGameMode), 5000);
   loadTrayConfig();
-  setInterval(loadOverlayConfig, 5000);
+  setInterval(whenVisible(loadOverlayConfig), 5000);
   refreshTopProcesses();
   refreshAudioMixer();
   refreshAudioDevices();
-  setInterval(updateTelemetry, 500);
+  setInterval(whenVisible(updateTelemetry), 500);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    updateTelemetry();
+    loadNetworkApps();
+    loadGameMode();
+    loadOverlayConfig();
+    if (audioMixerInterval) refreshAudioMixer();
+  });
 });
 
 // refresca el estado al conectar o desconectar un mando (el aviso visual flota fuera de vortex)

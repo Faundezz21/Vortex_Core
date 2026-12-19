@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.16.0
+
+### Ventana nativa WebView2, mejoras del HUD de Spotify, DualSense USB y optimización
+- **Ventana nativa embebida (`window_launcher.py`, `vortex_engine.py`, `vortex_core_hub.spec`):** VortexCore Hub ahora abre su propia ventana nativa Python + WebView2 (`pywebview`) sin depender de `msedge.exe --app`, ocultándose y restaurándose al instante desde el System Tray (con respaldo automático a Edge si falta WebView2).
+- **HUD de Spotify más completo y fluido (`spotify_overlay.py`, `game_overlay.py`, `system-tabs.js`):**
+  - Arrastrar y soltar libremente en pantalla (`custom_pos`), o acoplar a cualquiera de las 6 esquinas.
+  - Apilamiento automático cuando comparte esquina con el HUD de juego para que nunca se tapen.
+  - Cursor nativo sin estado de "cargando" (consultas GSMTC y audio movidas fuera del hilo Win32).
+  - Auto-ocultado instantáneo al cerrar Spotify (`hide_when_closed`), modo "no capturar clics en juegos" (`click_through_in_games`), mute rápido haciendo clic en `%`, sincronización con el tema del HUD principal y lectura COM unificada.
+- **DualSense por cable USB en el puente ViGEm (`dualsense_bridge.py`):** soporte completo para reportes USB `0x01` (64 bytes) además de Bluetooth `0x31` al emular Xbox 360 o DualShock 4.
+- **Rendimiento y eficiencia (`power_manager.py`, `app.js`):** worker PowerShell WMI persistente para ventiladores, menos llamadas a `nvidia-smi` cuando `HardwareMonitor` está activo, histéresis térmica (`±2.5 °C`) en curva manual y pausa automática del polling de la UI cuando la ventana está oculta.
+
 ## 7.15.0
 
 ### HUD de Spotify con carátula real y HUD en juego de micro-cápsulas

@@ -107,6 +107,31 @@ class DualSenseBridgeTests(unittest.TestCase):
         self.assertTrue(rep.wButtons & 0x0010)  # Start
         self.assertIsNone(dualsense_bridge.dualsense_to_xusb_report(b"\x01" * 10))
 
+        # tambien debe convertir reportes completos por cable USB (0x01, 64 bytes)
+        usb_buf = bytearray(64)
+        usb_buf[0] = 0x01
+        usb_buf[1] = 250   # LX right
+        usb_buf[2] = 0     # LY up
+        usb_buf[3] = 128   # RX
+        usb_buf[4] = 128   # RY
+        usb_buf[5] = 180   # L2
+        usb_buf[6] = 90    # R2
+        usb_buf[8] = 0x40 | 0x02  # Circle (B) + D-pad Right
+        usb_buf[9] = 0x02  # R1 (RB)
+        usb_xusb = dualsense_bridge.dualsense_to_xusb_report(bytes(usb_buf))
+        self.assertIsNotNone(usb_xusb)
+        self.assertEqual(usb_xusb.bLeftTrigger, 180)
+        self.assertEqual(usb_xusb.bRightTrigger, 90)
+        self.assertGreater(usb_xusb.sThumbLX, 30000)
+        self.assertTrue(usb_xusb.wButtons & 0x2000)  # B
+        self.assertTrue(usb_xusb.wButtons & 0x0200)  # RB
+
+        usb_ds4 = dualsense_bridge.dualsense_to_ds4_report(bytes(usb_buf))
+        self.assertIsNotNone(usb_ds4)
+        self.assertEqual(usb_ds4.bTriggerL, 180)
+        self.assertEqual(usb_ds4.bTriggerR, 90)
+        self.assertEqual(usb_ds4.bThumbLX, 250)
+
     def test_dualsense_bt_and_usb_led_packets(self):
         bt_pkt = dualsense_bridge._build_bt_led_packet(
             168, 85, 247, light_out=False, mic_mute=True, player_leds="center", report_len=78

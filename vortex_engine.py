@@ -35,7 +35,7 @@ from window_launcher import (
     CREATE_NO_WINDOW, PORT, is_admin, get_app_dir, get_app_version,
     APP_VERSION, request_admin_elevation, launch_update_installer,
     launch_or_focus_window, check_and_focus_existing_instance,
-    close_all_suite_windows,
+    close_all_suite_windows, run_native_loop,
 )
 from power_manager import (
     DefaultGUIDs, set_windows_power_overlay, FanLog, _fan_script_info,
@@ -98,7 +98,11 @@ gamemode = None if manager is None else game_mode.GameMode(
     is_app_running=_is_exe_running)
 overlay = None if manager is None else game_overlay.GameOverlay(
     lambda: manager.telemetry, fps_mon, get_net=net_mon.snapshot)
-spotify_hud = None if manager is None else spotify_overlay.SpotifyOverlay(fps_mon)
+spotify_hud = None if manager is None else spotify_overlay.SpotifyOverlay(
+    fps_mon,
+    get_theme=lambda: overlay._theme_key if overlay else "vortex",
+    get_game_hud_rect=lambda: overlay.visible_rect() if overlay else None,
+)
 auto_hz = None if manager is None else display_manager.AutoHzWatcher()
 ds_bridge = None if manager is None else dualsense_bridge.DualSenseBridge(enabled=True)
 _tray_ref = None
@@ -182,6 +186,15 @@ if __name__ == "__main__":
         except Exception:
             pass
         try:
+            spotify_overlay._GSMTC.stop()
+        except Exception:
+            pass
+        try:
+            if hasattr(manager, "_ps_worker") and manager._ps_worker is not None:
+                manager._ps_worker.stop()
+        except Exception:
+            pass
+        try:
             if ds_bridge is not None:
                 ds_bridge.stop()
         except Exception:
@@ -230,14 +243,25 @@ if __name__ == "__main__":
     except ImportError:
         pass
 
-    # si se inicia automaticamente con windows (--minimized o --tray), no abre la ventana
+    # si se inicia automaticamente con windows (--minimized o --tray), inicia oculta en bandeja
     is_minimized = any(arg in sys.argv for arg in ["--minimized", "--tray", "-m"])
-    if not is_minimized:
-        launch_or_focus_window()
+    if not run_native_loop(is_minimized=is_minimized):
+        if not is_minimized:
+            launch_or_focus_window()
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            pass
 
+    manager.running = False
     try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        manager.running = False
-        server.shutdown()
+        spotify_overlay._GSMTC.stop()
+    except Exception:
+        pass
+    try:
+        if hasattr(manager, "_ps_worker") and manager._ps_worker is not None:
+            manager._ps_worker.stop()
+    except Exception:
+        pass
+    server.shutdown()

@@ -290,10 +290,23 @@ class OverlayRowsTests(unittest.TestCase):
 class SpotifyOverlayTests(unittest.TestCase):
     def test_sanitize_and_title_parsing(self):
         import spotify_overlay
-        cfg = spotify_overlay.sanitize_config({"enabled": 1, "corner": "tr", "opacity": 10, "only_when_playing": False})
-        self.assertEqual(cfg, {"enabled": True, "corner": "tr", "opacity": 25, "only_when_playing": False})
+        cfg = spotify_overlay.sanitize_config({
+            "enabled": 1, "corner": "tr", "opacity": 10,
+            "only_when_playing": False, "hide_when_closed": False, "click_through_in_games": True,
+        })
+        self.assertEqual(cfg, {
+            "enabled": True, "corner": "tr", "opacity": 25,
+            "only_when_playing": False, "hide_when_closed": False,
+            "click_through_in_games": True, "custom_pos": None,
+        })
         bad = spotify_overlay.sanitize_config({"corner": "invalid", "opacity": 200})
-        self.assertEqual((bad["corner"], bad["opacity"]), ("tr", 100))
+        self.assertEqual((bad["corner"], bad["opacity"], bad["hide_when_closed"], bad["click_through_in_games"], bad["custom_pos"]),
+                         ("tr", 100, True, False, None))
+        # posicion libre y reseteo al elegir esquina
+        free = spotify_overlay.sanitize_config({"custom_pos": [400, 220]})
+        self.assertEqual(free["custom_pos"], [400, 220])
+        snapped = spotify_overlay.sanitize_config({"corner": "bl"}, free)
+        self.assertIsNone(snapped["custom_pos"])
 
         st_play = spotify_overlay.parse_spotify_title("Daft Punk - Instant Crush")
         self.assertEqual((st_play["playing"], st_play["artist"], st_play["title"]), (True, "Daft Punk", "Instant Crush"))
@@ -306,11 +319,38 @@ class SpotifyOverlayTests(unittest.TestCase):
     def test_button_rects_and_visibility(self):
         import spotify_overlay
         rects = spotify_overlay.spotify_button_rects(spotify_overlay.HUD_W, spotify_overlay.HUD_H, 1.0)
+        self.assertIn("volmute", rects)
         for name, (rx, ry, rw, rh) in rects.items():
             self.assertEqual(spotify_overlay.hit_test_button(rects, rx + rw / 2, ry + rh / 2), name)
         st = spotify_overlay.parse_spotify_title("Duki - Goteo")
         self.assertIn("cover", st)
         self.assertIn("cover_key", st)
+
+        hud = spotify_overlay.SpotifyOverlay()
+        hud.config = dict(spotify_overlay.DEFAULT_CONFIG, enabled=True, hide_when_closed=True)
+        hud._state = spotify_overlay.parse_spotify_title("")
+        self.assertFalse(hud._visible_wanted())
+        hud._state = spotify_overlay.parse_spotify_title("Spotify Premium")
+        self.assertTrue(hud._visible_wanted())
+        hud.config["hide_when_closed"] = False
+        hud._state = spotify_overlay.parse_spotify_title("")
+        self.assertTrue(hud._visible_wanted())
+
+        # evita solapamiento si comparte esquina con el hud de juego
+        mon = (0, 0, 1920, 1080)
+        x0, y0, st0 = spotify_overlay.resolve_spotify_position("tr", mon, 348, 48, 1.0, game_rect=None)
+        self.assertEqual((x0, y0, st0), (1920 - 348, 0, False))
+        x1, y1, st1 = spotify_overlay.resolve_spotify_position("tr", mon, 348, 48, 1.0, game_rect=("tr", 620, 36))
+        self.assertEqual((x1, y1, st1), (1920 - 348, 42, True))
+        # esquina distinta: no apila
+        x2, y2, st2 = spotify_overlay.resolve_spotify_position("tr", mon, 348, 48, 1.0, game_rect=("tl", 620, 36))
+        self.assertEqual((x2, y2, st2), (1920 - 348, 0, False))
+        # abajo a la derecha: sube por encima del hud de juego
+        x3, y3, st3 = spotify_overlay.resolve_spotify_position("br", mon, 348, 48, 1.0, game_rect=("br", 620, 36))
+        self.assertEqual((x3, y3, st3), (1920 - 348, 1080 - 48 - 42, True))
+        # posicion libre (drag & drop) con limites del monitor
+        x4, y4, st4 = spotify_overlay.resolve_spotify_position("tr", mon, 348, 48, 1.0, custom_pos=[2500, -30])
+        self.assertEqual((x4, y4, st4), (1920 - 348, 0, True))
         self.assertIsNone(spotify_overlay.hit_test_button(rects, 5, 5))
 
         ov = spotify_overlay.SpotifyOverlay.__new__(spotify_overlay.SpotifyOverlay)

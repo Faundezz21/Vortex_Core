@@ -159,14 +159,6 @@ def _run_local_deploy_helper(src_dir: str, dst_dir: str, src_mtime: float) -> No
     import sys
     import subprocess
     cfg_path = _local_deploy_cfg_path()
-    try:
-        with open(cfg_path, "r", encoding="utf-8-sig") as f:
-            cfg = json.load(f)
-        cfg["last_deployed_mtime"] = src_mtime
-        with open(cfg_path, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2)
-    except Exception:
-        pass
     ps_path = os.path.join(_vortex_appdata_dir(), "auto_local_deploy.ps1")
     script = (
         "$ErrorActionPreference = 'Continue'\n"
@@ -178,6 +170,9 @@ def _run_local_deploy_helper(src_dir: str, dst_dir: str, src_mtime: float) -> No
         f"$dst = '{dst_dir}'\n"
         "& robocopy.exe $src $dst /E /R:5 /W:1 /NFL /NDL /NJH /NJS | Out-Null\n"
         "Copy-Item (Join-Path $src 'VortexCoreHub.exe') (Join-Path $dst 'VortexCoreHub.exe') -Force\n"
+        "if ($?) {\n"
+        f"    try {{ $c = Get-Content '{cfg_path}' -Raw | ConvertFrom-Json; $c.last_deployed_mtime = {src_mtime}; $c | ConvertTo-Json | Set-Content '{cfg_path}' -Encoding UTF8 }} catch {{}}\n"
+        "}\n"
         "$cache = Join-Path $env:LOCALAPPDATA 'VortexCoreHub\\Profile\\Default\\Cache'\n"
         "if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction SilentlyContinue }\n"
         "Start-Process -FilePath (Join-Path $dst 'VortexCoreHub.exe') -WorkingDirectory $dst\n"

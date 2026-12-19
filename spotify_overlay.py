@@ -17,6 +17,9 @@ DEFAULT_CONFIG = {
     "corner": "tr",
     "opacity": 88,
     "only_when_playing": False,
+    "hide_when_closed": True,
+    "click_through_in_games": False,
+    "custom_pos": None,
 }
 
 SPOTIFY_GREEN = (0x1D, 0xB9, 0x54)
@@ -27,12 +30,49 @@ VK_MEDIA_PREV_TRACK = 0xB1
 VK_MEDIA_PLAY_PAUSE = 0xB3
 KEYEVENTF_KEYUP = 0x0002
 
+WM_SETCURSOR = 0x0020
 WM_MOUSEMOVE = 0x0200
 WM_LBUTTONDOWN = 0x0201
+WM_LBUTTONUP = 0x0202
+WM_RBUTTONDOWN = 0x0204
+WM_RBUTTONUP = 0x0205
 WM_MOUSEWHEEL = 0x020A
 WM_MOUSEACTIVATE = 0x0021
 WM_MOUSELEAVE = 0x02A3
 MA_NOACTIVATE = 3
+HTCLIENT = 1
+IDC_ARROW = 32512
+IDC_SIZEALL = 32646
+IDC_HAND = 32649
+TME_LEAVE = 0x0002
+GWL_EXSTYLE = -20
+WS_EX_TRANSPARENT = 0x00000020
+
+if IS_WINDOWS:
+    class _TRACKMOUSEEVENT(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.DWORD),
+            ("dwFlags", wintypes.DWORD),
+            ("hwndTrack", wintypes.HWND),
+            ("dwHoverTime", wintypes.DWORD),
+        ]
+
+    go._user32.LoadCursorW.argtypes = [go.VP, go.VP]
+    go._user32.LoadCursorW.restype = go.VP
+    go._user32.SetCursor.argtypes = [go.VP]
+    go._user32.SetCursor.restype = go.VP
+    go._user32.TrackMouseEvent.argtypes = [ctypes.POINTER(_TRACKMOUSEEVENT)]
+    go._user32.TrackMouseEvent.restype = wintypes.BOOL
+    go._user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    go._user32.GetWindowLongW.restype = ctypes.c_long
+    go._user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+    go._user32.SetWindowLongW.restype = ctypes.c_long
+    go._user32.SetCapture.argtypes = [wintypes.HWND]
+    go._user32.SetCapture.restype = wintypes.HWND
+    go._user32.ReleaseCapture.argtypes = []
+    go._user32.ReleaseCapture.restype = wintypes.BOOL
+    go._user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+    go._user32.GetCursorPos.restype = wintypes.BOOL
 
 HUD_W = 348
 HUD_H = 48
@@ -67,6 +107,7 @@ $lastKey = ''
 
 function Get-SpotifySession() {
     if (-not $mgr) { return $null }
+    if (-not (Get-Process -Name 'Spotify' -ErrorAction SilentlyContinue)) { return $null }
     foreach ($s in $mgr.GetSessions()) {
         if ($s.SourceAppUserModelId -match 'Spotify') { return $s }
     }
@@ -211,8 +252,23 @@ def sanitize_config(data, base: dict | None = None) -> dict:
         cfg["enabled"] = bool(data["enabled"])
     if data.get("corner") in CORNERS:
         cfg["corner"] = data["corner"]
+        if "custom_pos" not in data:
+            cfg["custom_pos"] = None
+    if "custom_pos" in data:
+        cp = data["custom_pos"]
+        if isinstance(cp, (list, tuple)) and len(cp) == 2:
+            try:
+                cfg["custom_pos"] = [int(cp[0]), int(cp[1])]
+            except (TypeError, ValueError):
+                cfg["custom_pos"] = None
+        else:
+            cfg["custom_pos"] = None
     if "only_when_playing" in data:
         cfg["only_when_playing"] = bool(data["only_when_playing"])
+    if "hide_when_closed" in data:
+        cfg["hide_when_closed"] = bool(data["hide_when_closed"])
+    if "click_through_in_games" in data:
+        cfg["click_through_in_games"] = bool(data["click_through_in_games"])
     try:
         cfg["opacity"] = max(25, min(100, int(data.get("opacity", cfg["opacity"]))))
     except (TypeError, ValueError):
@@ -270,6 +326,8 @@ def _read_spotify_window_fallback() -> dict:
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def _cb(hwnd, _lparam):
+        if not u32.IsWindowVisible(hwnd):
+            return True
         pid = wintypes.DWORD()
         u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         if pid.value not in sp_pids:
@@ -284,7 +342,9 @@ def _read_spotify_window_fallback() -> dict:
         return True
 
     u32.EnumWindows(enum_proc(_cb), 0)
-    best = next((t for t in titles if " - " in t), titles[0] if titles else "Spotify")
+    if not titles:
+        return parse_spotify_title("")
+    best = next((t for t in titles if " - " in t), titles[0])
     return parse_spotify_title(best)
 
 
@@ -344,20 +404,51 @@ def _master_audio_endpoint():
         return None
 
 
-def get_spotify_volume() -> tuple[int | None, bool]:
+def get_spotify_audio_state() -> tuple[int | None, bool, bool]:
+    """Lee volumen (0-100), si pertenece a Spotify y estado mute en una sola consulta COM."""
     vol_iface = _spotify_audio_session()
     if vol_iface is not None:
         try:
-            return int(round(vol_iface.GetMasterVolume() * 100)), True
+            return int(round(vol_iface.GetMasterVolume() * 100)), True, bool(vol_iface.GetMute())
         except Exception:
             pass
     ep = _master_audio_endpoint()
     if ep is not None:
         try:
-            return int(round(ep.GetMasterVolumeLevelScalar() * 100)), False
+            return int(round(ep.GetMasterVolumeLevelScalar() * 100)), False, bool(ep.GetMute())
         except Exception:
             pass
-    return None, False
+    return None, False, False
+
+
+def get_spotify_volume() -> tuple[int | None, bool]:
+    vol, is_sp, _ = get_spotify_audio_state()
+    return vol, is_sp
+
+
+def get_spotify_mute() -> bool:
+    _, _, muted = get_spotify_audio_state()
+    return muted
+
+
+def toggle_spotify_mute() -> bool | None:
+    vol_iface = _spotify_audio_session()
+    if vol_iface is not None:
+        try:
+            nxt = not bool(vol_iface.GetMute())
+            vol_iface.SetMute(int(nxt), None)
+            return nxt
+        except Exception:
+            pass
+    ep = _master_audio_endpoint()
+    if ep is not None:
+        try:
+            nxt = not bool(ep.GetMute())
+            ep.SetMute(int(nxt), None)
+            return nxt
+        except Exception:
+            pass
+    return None
 
 
 def adjust_spotify_volume(delta: float) -> int | None:
@@ -407,6 +498,7 @@ def spotify_button_rects(width: float, height: float, s: float) -> dict[str, tup
         "play": (play_x, by, 24 * s, bh),
         "next": (next_x, by, 20 * s, bh),
         "voldown": (vol_dn_x, by, 18 * s, bh),
+        "volmute": (vol_dn_x + 18 * s, by, 30 * s, bh),
         "volup": (vol_up_x, by, 18 * s, bh),
     }
 
@@ -429,10 +521,10 @@ def _truncate_text(p, text: str, font, max_w: float) -> str:
 
 def paint_spotify_hud(p, state: dict, volume: int | None, width: int, height: int,
                       opacity: int, corner: str | None = None, hover: str | None = None,
-                      cover_img=None):
+                      cover_img=None, muted: bool = False, theme: str = "vortex"):
     s = p.s
-    # mismo cristal obsidiana y bordes acoplados que el hud principal de vortex
-    go.apply_theme("vortex")
+    # hereda el tema visual del hud principal (vortex, arena, tactico, ops, pixel)
+    go.apply_theme(theme or "vortex")
     go._paint_frame(p, width, height, opacity, (height - 1) / 2, corner=corner)
 
     # caratula real redondeada a la izquierda (o mosaico vectorial si no hay imagen)
@@ -469,7 +561,7 @@ def paint_spotify_hud(p, state: dict, volume: int | None, width: int, height: in
     p.round_rect(vl_x, chip_y, vl_w, chip_h, chip_r,
                  fill=go._argb((255, 255, 255), 12), stroke=go._argb((255, 255, 255), 22), stroke_w=max(0.75, 0.8 * s))
     if volume is not None:
-        frac = max(0.0, min(1.0, volume / 100.0))
+        frac = 0.0 if muted else max(0.0, min(1.0, volume / 100.0))
         bx = vl_x + 6 * s
         bw = max(8 * s, vl_w - 12 * s)
         bh = max(1.5, 1.5 * s)
@@ -537,11 +629,13 @@ def paint_spotify_hud(p, state: dict, volume: int | None, width: int, height: in
     vx, vy, vw, vh = rects["voldown"]
     p.rect(vx + vw / 2 - 3.2 * s, vy + vh / 2 - 1.2 * s, 6.4 * s, max(1.2, 1.3 * s), col_ic)
 
-    vol_txt = f"{volume}%" if volume is not None else "--"
-    f_vol = p.font(9.0, True, "Segoe UI Semibold")
+    _btn_hover("volmute")
+    vol_txt = "MUTE" if muted else (f"{volume}%" if volume is not None else "--")
+    f_vol = p.font(8.2 if muted else 9.0, True, "Segoe UI Semibold")
     vw_txt, vh_txt = p.measure(vol_txt, f_vol)
     mid_x = rects["voldown"][0] + rects["voldown"][2] + (rects["volup"][0] - (rects["voldown"][0] + rects["voldown"][2])) / 2
-    p.text(vol_txt, f_vol, go._argb((244, 246, 250)), mid_x - vw_txt / 2, (height - vh_txt) / 2 - 0.8 * s)
+    vol_col = go._argb((248, 113, 113)) if muted else go._argb((244, 246, 250))
+    p.text(vol_txt, f_vol, vol_col, mid_x - vw_txt / 2, (height - vh_txt) / 2 - 0.8 * s)
 
     _btn_hover("volup")
     ux, uy, uw, uh = rects["volup"]
@@ -550,18 +644,51 @@ def paint_spotify_hud(p, state: dict, volume: int | None, width: int, height: in
     p.rect(ucx - 0.6 * s, ucy - 3.2 * s, max(1.2, 1.3 * s), 6.4 * s, col_ic)
 
 
+def resolve_spotify_position(corner: str, monitor_rect, width: int, height: int,
+                             s: float, game_rect=None, custom_pos=None) -> tuple[int, int, bool]:
+    """Calcula (x, y, flotante) respetando posición libre o evitando solapamiento con el HUD de juego."""
+    left, top, right, bottom = monitor_rect
+    if isinstance(custom_pos, (list, tuple)) and len(custom_pos) == 2:
+        cx = max(left, min(int(custom_pos[0]), right - width))
+        cy = max(top, min(int(custom_pos[1]), bottom - height))
+        return cx, cy, True
+    x, y = go.overlay_position(corner, monitor_rect, width, height, 0)
+    if not game_rect or game_rect[0] != corner:
+        return x, y, False
+    gap = int(round(6 * s))
+    gh = int(game_rect[2])
+    if corner in ("tl", "tc", "tr"):
+        y += gh + gap
+    else:
+        y -= gh + gap
+    return x, y, True
+
+
 class SpotifyOverlay:
     """Ventana interactiva siempre encima con carátula real de Spotify, controles y transparencia ajustable."""
 
-    def __init__(self, fps_monitor=None, on_change=None):
+    def __init__(self, fps_monitor=None, on_change=None, get_theme=None, get_game_hud_rect=None):
         self.fps = fps_monitor
         self.on_change = on_change
+        self.get_theme = get_theme
+        self.get_game_hud_rect = get_game_hud_rect
         self.config = load_config()
         self.hwnd = None
         self._lock = threading.Lock()
         self._hover = None
+        self._tracking_mouse = False
+        self._is_click_through = False
+        self._dragging = False
+        self._drag_offset = (0, 0)
+        self._last_pos = (0, 0)
+        self._last_mon = (0, 0, 1920, 1080)
+        self._cur_arrow = None
+        self._cur_move = None
+        self._cur_hand = None
+        self._poll_wake = threading.Event()
         self._state = parse_spotify_title("")
         self._volume = None
+        self._muted = False
         self._rects = {}
         self._last_size = (HUD_W, HUD_H)
         self._wndproc_ref = None
@@ -605,6 +732,8 @@ class SpotifyOverlay:
             cfg = dict(self.config)
         if not cfg["enabled"]:
             _GSMTC.stop()
+        else:
+            self._poll_wake.set()
         self._poke()
         if self.on_change:
             self.on_change(cfg)
@@ -616,7 +745,24 @@ class SpotifyOverlay:
 
     def start(self):
         if IS_WINDOWS and go._gdip is not None:
+            threading.Thread(target=self._poll_loop, daemon=True, name="vch-spotify-poll").start()
             threading.Thread(target=self._run, daemon=True, name="vch-spotify-hud").start()
+
+    def _poll_loop(self):
+        # consulta gsmtc y volumen fuera del hilo win32 para nunca congelar el cursor
+        while True:
+            if self._should_poll():
+                try:
+                    st = read_spotify_state(use_gsmtc=True)
+                    vol, _, muted = get_spotify_audio_state()
+                    self._state = st
+                    self._volume = vol
+                    self._muted = muted
+                    self._poke()
+                except Exception:
+                    pass
+            self._poll_wake.wait(1.0)
+            self._poll_wake.clear()
 
     def _run(self):
         try:
@@ -628,12 +774,16 @@ class SpotifyOverlay:
         if go._gdip.GdiplusStartup(ctypes.byref(token), ctypes.byref(inp), None) != 0:
             return
         self._gdip_token = token
+        self._cur_arrow = go._user32.LoadCursorW(None, go.VP(IDC_ARROW))
+        self._cur_move = go._user32.LoadCursorW(None, go.VP(IDC_SIZEALL))
+        self._cur_hand = go._user32.LoadCursorW(None, go.VP(IDC_HAND))
         hinst = go._kernel32.GetModuleHandleW(None)
         self._wndproc_ref = go.WNDPROC(self._wnd_proc)
         wc = go.WNDCLASSEXW()
         wc.cbSize = ctypes.sizeof(go.WNDCLASSEXW)
         wc.lpfnWndProc = self._wndproc_ref
         wc.hInstance = hinst
+        wc.hCursor = self._cur_arrow
         wc.lpszClassName = "VCH_SpotifyOverlay"
         go._user32.RegisterClassExW(ctypes.byref(wc))
         ex = go.WS_EX_TOPMOST | go.WS_EX_TOOLWINDOW | go.WS_EX_LAYERED | go.WS_EX_NOACTIVATE
@@ -642,35 +792,57 @@ class SpotifyOverlay:
         if not self.hwnd:
             return
         go._user32.SetTimer(self.hwnd, go.TIMER_ID, 1000, None)
+        self._poll_wake.set()
         self._tick()
         msg = wintypes.MSG()
         while go._user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             go._user32.TranslateMessage(ctypes.byref(msg))
             go._user32.DispatchMessageW(ctypes.byref(msg))
 
-    def _visible_wanted(self) -> bool:
+    def _in_game_now(self) -> bool:
+        snap = self.fps.snapshot() if self.fps else None
+        return go.is_game(snap)
+
+    def _should_poll(self) -> bool:
         if not self.config["enabled"]:
             return False
-        if self.config.get("only_when_playing"):
-            snap = self.fps.snapshot() if self.fps else None
-            if not go.is_game(snap):
-                return False
+        if self.config.get("only_when_playing") and not self._in_game_now():
+            return False
         return True
+
+    def _visible_wanted(self) -> bool:
+        if not self._should_poll():
+            return False
+        if self.config.get("hide_when_closed") and not self._state.get("running"):
+            return False
+        return True
+
+    def _sync_click_through(self):
+        if not self.hwnd:
+            return
+        want = bool(self.config.get("click_through_in_games") and self._in_game_now())
+        if want == self._is_click_through:
+            return
+        ex = go._user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
+        new_ex = (ex | WS_EX_TRANSPARENT) if want else (ex & ~WS_EX_TRANSPARENT)
+        go._user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, new_ex)
+        self._is_click_through = want
+        if want:
+            self._hover = None
 
     def _tick(self):
         if not self._visible_wanted():
             if go._user32.IsWindowVisible(self.hwnd):
                 go._user32.ShowWindow(self.hwnd, go.SW_HIDE)
             return
-        self._state = read_spotify_state(use_gsmtc=True)
         self._sync_cover_image()
-        vol, _ = get_spotify_volume()
-        self._volume = vol
         self._paint_now()
 
     def _paint_now(self):
         if not self.hwnd:
             return
+        self._sync_click_through()
+        theme_key = self.get_theme() if self.get_theme else "vortex"
         fg = go._user32.GetForegroundWindow()
         mon = go._user32.MonitorFromWindow(fg or self.hwnd, go.MONITOR_DEFAULTTOPRIMARY)
         mi = go.MONITORINFO()
@@ -686,7 +858,13 @@ class SpotifyOverlay:
         self._last_size = (width, height)
         self._rects = spotify_button_rects(width, height, s)
         r = mi.rcMonitor
-        x, y = go.overlay_position(self.config["corner"], (r.left, r.top, r.right, r.bottom), width, height, 0)
+        self._last_mon = (r.left, r.top, r.right, r.bottom)
+        game_rect = self.get_game_hud_rect() if self.get_game_hud_rect else None
+        x, y, stacked = resolve_spotify_position(
+            self.config["corner"], self._last_mon, width, height, s,
+            game_rect=game_rect, custom_pos=self.config.get("custom_pos"),
+        )
+        self._last_pos = (x, y)
 
         screen = go._user32.GetDC(None)
         mdc = go._gdi32.CreateCompatibleDC(screen)
@@ -709,8 +887,9 @@ class SpotifyOverlay:
             painter = go._Painter(g, s)
             try:
                 paint_spotify_hud(painter, self._state, self._volume, width, height,
-                                  self.config["opacity"], corner=self.config["corner"],
-                                  hover=self._hover, cover_img=self._cover_img)
+                                  self.config["opacity"], corner=None if stacked else self.config["corner"],
+                                  hover=self._hover, cover_img=self._cover_img,
+                                  muted=self._muted, theme=theme_key)
             finally:
                 painter.close()
             go._gdip.GdipDeleteGraphics(g)
@@ -731,52 +910,122 @@ class SpotifyOverlay:
             go._gdi32.DeleteDC(mdc)
             go._user32.ReleaseDC(None, screen)
 
+    def _run_action(self, fn):
+        def _job():
+            try:
+                fn()
+            finally:
+                self._poll_wake.set()
+        threading.Thread(target=_job, daemon=True).start()
+
     def _on_click(self, mx: float, my: float):
         btn = hit_test_button(self._rects, mx, my)
         if not btn:
             return
         if btn in ("prev", "play", "next"):
-            control_spotify_transport(btn)
-            threading.Timer(0.25, self._poke).start()
-        elif btn == "voldown":
-            nv = adjust_spotify_volume(-0.05)
-            if nv is not None:
-                self._volume = nv
-        elif btn == "volup":
-            nv = adjust_spotify_volume(0.05)
-            if nv is not None:
-                self._volume = nv
+            self._run_action(lambda: control_spotify_transport(btn))
+        elif btn == "volmute":
+            self._muted = not self._muted
+            self._paint_now()
+            self._run_action(toggle_spotify_mute)
+        elif btn in ("voldown", "volup"):
+            delta = -0.05 if btn == "voldown" else 0.05
+            if self._volume is not None:
+                self._volume = max(0, min(100, self._volume + (-5 if delta < 0 else 5)))
+                self._paint_now()
+            self._run_action(lambda: adjust_spotify_volume(delta))
+
+    def _start_drag(self, hwnd):
+        pt = wintypes.POINT()
+        if not go._user32.GetCursorPos(ctypes.byref(pt)):
+            return
+        self._dragging = True
+        self._drag_offset = (pt.x - self._last_pos[0], pt.y - self._last_pos[1])
+        go._user32.SetCapture(hwnd)
+        if self._cur_move:
+            go._user32.SetCursor(self._cur_move)
+
+    def _finish_drag(self):
+        if not self._dragging:
+            return
+        self._dragging = False
+        go._user32.ReleaseCapture()
+        with self._lock:
+            save_config(self.config)
         self._paint_now()
 
     def _wnd_proc(self, hwnd, msg, wparam, lparam):
         if msg == WM_MOUSEACTIVATE:
             return MA_NOACTIVATE
+        if msg == WM_SETCURSOR:
+            if (lparam & 0xFFFF) == HTCLIENT:
+                cur = self._cur_move if self._dragging else (self._cur_hand if self._hover else self._cur_arrow)
+                if cur:
+                    go._user32.SetCursor(cur)
+                return 1
         if msg == go.WM_TIMER or msg == go.WM_APP_REFRESH:
-            self._tick()
+            if not self._dragging:
+                self._tick()
             return 0
         if msg == WM_MOUSEMOVE:
+            if self._dragging:
+                pt = wintypes.POINT()
+                if go._user32.GetCursorPos(ctypes.byref(pt)):
+                    w, h = self._last_size
+                    left, top, right, bottom = self._last_mon
+                    nx = max(left, min(pt.x - self._drag_offset[0], right - w))
+                    ny = max(top, min(pt.y - self._drag_offset[1], bottom - h))
+                    self._last_pos = (nx, ny)
+                    with self._lock:
+                        self.config["custom_pos"] = [nx, ny]
+                    go._user32.SetWindowPos(hwnd, go.HWND_TOPMOST, nx, ny, 0, 0,
+                                            go.SWP_NOSIZE | go.SWP_NOACTIVATE)
+                return 0
+            if not self._tracking_mouse:
+                tme = _TRACKMOUSEEVENT(ctypes.sizeof(_TRACKMOUSEEVENT), TME_LEAVE, hwnd, 0)
+                if go._user32.TrackMouseEvent(ctypes.byref(tme)):
+                    self._tracking_mouse = True
             mx = ctypes.c_short(lparam & 0xFFFF).value
             my = ctypes.c_short((lparam >> 16) & 0xFFFF).value
             hv = hit_test_button(self._rects, mx, my)
             if hv != self._hover:
                 self._hover = hv
+                cur = self._cur_hand if hv else self._cur_arrow
+                if cur:
+                    go._user32.SetCursor(cur)
                 self._paint_now()
             return 0
         if msg == WM_MOUSELEAVE:
-            if self._hover is not None:
+            self._tracking_mouse = False
+            if self._hover is not None and not self._dragging:
                 self._hover = None
+                if self._cur_arrow:
+                    go._user32.SetCursor(self._cur_arrow)
                 self._paint_now()
             return 0
         if msg == WM_LBUTTONDOWN:
             mx = ctypes.c_short(lparam & 0xFFFF).value
             my = ctypes.c_short((lparam >> 16) & 0xFFFF).value
-            self._on_click(mx, my)
+            if hit_test_button(self._rects, mx, my):
+                self._on_click(mx, my)
+            else:
+                self._start_drag(hwnd)
+            return 0
+        if msg == WM_LBUTTONUP:
+            self._finish_drag()
+            return 0
+        if msg == WM_RBUTTONDOWN:
+            self._start_drag(hwnd)
+            return 0
+        if msg == WM_RBUTTONUP:
+            self._finish_drag()
             return 0
         if msg == WM_MOUSEWHEEL:
             delta = ctypes.c_short((wparam >> 16) & 0xFFFF).value
-            nv = adjust_spotify_volume(0.05 if delta > 0 else -0.05)
-            if nv is not None:
-                self._volume = nv
+            step = 0.05 if delta > 0 else -0.05
+            if self._volume is not None:
+                self._volume = max(0, min(100, self._volume + (5 if delta > 0 else -5)))
                 self._paint_now()
+            self._run_action(lambda: adjust_spotify_volume(step))
             return 0
         return go._user32.DefWindowProcW(hwnd, msg, wparam, lparam)

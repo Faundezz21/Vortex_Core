@@ -94,6 +94,10 @@ function renderSpotifyOverlayConfig() {
   if (opVal) opVal.textContent = `${spotifyCfg.opacity ?? 88}%`;
   const only = document.getElementById("sp-only-playing");
   if (only) only.checked = !!spotifyCfg.only_when_playing;
+  const hideClosed = document.getElementById("sp-hide-closed");
+  if (hideClosed) hideClosed.checked = spotifyCfg.hide_when_closed !== false;
+  const clickThrough = document.getElementById("sp-click-through");
+  if (clickThrough) clickThrough.checked = !!spotifyCfg.click_through_in_games;
   document.querySelectorAll("#sp-overlay-pos [data-corner]").forEach(b => b.classList.toggle("active", b.dataset.corner === spotifyCfg.corner));
   const np = document.getElementById("sp-now-playing");
   if (np && spotifyCfg.track) {
@@ -101,7 +105,10 @@ function renderSpotifyOverlayConfig() {
     np.textContent = t.playing ? `${t.title} — ${t.artist}` : (t.title || "Spotify en espera");
   }
   const vv = document.getElementById("sp-vol-val");
-  if (vv) vv.textContent = spotifyCfg.volume != null ? `${spotifyCfg.volume}%` : "--%";
+  if (vv) {
+    vv.textContent = spotifyCfg.muted ? "MUTE" : (spotifyCfg.volume != null ? `${spotifyCfg.volume}%` : "--%");
+    vv.style.color = spotifyCfg.muted ? "#f87171" : "";
+  }
 }
 
 async function setSpotifyOverlay(patch) {
@@ -127,6 +134,13 @@ function toggleSpotifyOverlay() {
 function spotifyHudAction(action) {
   setSpotifyOverlay({ action });
 }
+
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  const panel = document.getElementById("sp-now-playing");
+  if (!panel || !panel.offsetParent) return;
+  loadSpotifyOverlayConfig();
+}, 2500);
 
 function ovTempColor(t, warn = 80, hot = 90) {
   if (t == null) return "#8b95a8";

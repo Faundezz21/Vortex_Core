@@ -153,5 +153,32 @@ class DualSenseTests(unittest.TestCase):
         self.assertIsNone(hw_sensors.parse_dualsense_report(b""))
 
 
+class ThermalAndLauncherTests(unittest.TestCase):
+    def test_thermal_hysteresis_rises_immediately_and_holds_cooling(self):
+        import power_manager
+        self.assertEqual(power_manager.apply_thermal_hysteresis(70, None), 70.0)
+        # sube al instante
+        self.assertEqual(power_manager.apply_thermal_hysteresis(74, 70.0), 74.0)
+        # baja dentro de la banda (< 2.5C): mantiene 74.0 para evitar oscilacion
+        self.assertEqual(power_manager.apply_thermal_hysteresis(72.5, 74.0), 74.0)
+        # baja >= 2.5C: desciende al valor real
+        self.assertEqual(power_manager.apply_thermal_hysteresis(71.0, 74.0), 71.0)
+
+    def test_prune_profile_junk_removes_only_caches(self):
+        import tempfile, window_launcher
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "Default", "GPUCache"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "Crashpad", "reports"), exist_ok=True)
+            keep = os.path.join(tmp, "Default", "Preferences")
+            with open(keep, "w", encoding="utf-8") as f:
+                f.write("{}")
+            with open(os.path.join(tmp, "Default", "GPUCache", "data_0"), "wb") as f:
+                f.write(b"123")
+            window_launcher._prune_profile_junk(tmp)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "Default", "GPUCache")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "Crashpad", "reports")))
+            self.assertTrue(os.path.isfile(keep))
+
+
 if __name__ == "__main__":
     unittest.main()

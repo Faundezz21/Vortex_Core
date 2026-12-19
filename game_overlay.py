@@ -1486,6 +1486,17 @@ class GameOverlay:
         if self.hwnd:
             _user32.PostMessageW(self.hwnd, WM_APP_REFRESH, 0, 0)
 
+    def visible_rect(self) -> tuple[str, int, int] | None:
+        """Devuelve (esquina, ancho, alto) cuando el HUD de juego está visible en pantalla."""
+        if not self.hwnd or not self._size:
+            return None
+        try:
+            if not _user32.IsWindowVisible(self.hwnd):
+                return None
+        except Exception:
+            return None
+        return (self.config.get("corner", "tl"), int(self._size[0]), int(self._size[1]))
+
     def _fps_note(self) -> str | None:
         if not self.fps or not self.fps.available:
             return "sin presentmon"
