@@ -1,0 +1,355 @@
+// pestana limpieza de windows: replica 1:1 de tab-debloat en index.html (4 paneles con cuadriculas 2-col y marcar recomendadas)
+use eframe::egui::{self, RichText};
+use std::collections::HashSet;
+use crate::backend::{EngineState, VortexBackend};
+use crate::theme::{accent, card, f_b, f_mb, f_r, f_sb, inset_box, OK_GREEN, TEXT_DIM, TEXT_MAIN, WARN_AMBER};
+use crate::widgets::{danger_btn, pill_badge, pill_switch, primary_btn, secondary_btn};
+
+#[derive(Default)]
+pub struct CleanupView {
+    pub disk_sel: HashSet<String>,
+    pub disk_synced: bool,
+    pub leftover_sel: HashSet<String>,
+    pub leftover_synced: bool,
+    pub uwp_sel: HashSet<String>,
+    pub uwp_requested: bool,
+}
+
+impl CleanupView {
+    pub fn render(&mut self, ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineState) {
+        if !self.uwp_requested {
+            self.uwp_requested = true;
+            backend.load_uwp_apps();
+        }
+        let ac = accent();
+
+        // 1. restaurar velocidad (limpieza profunda sin formatear) - index.html line 1744
+        card().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new("Restaurar velocidad (Limpieza profunda sin formatear)")
+                            .font(f_b(15.5))
+                            .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(
+                            "Elimina toda la basura acumulada (temporales, Prefetch, cachés de GPU/navegadores, Windows Update/WinSxS, DNS y RAM en espera).",
+                        )
+                        .font(f_r(12.0))
+                        .color(TEXT_DIM),
+                    );
+                    ui.label(
+                        RichText::new("Mantiene todas tus apps, archivos y configuraciones.")
+                            .font(f_sb(11.5))
+                            .color(OK_GREEN),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !st.busy && primary_btn(ui, "Limpieza profunda") {
+                        backend.run_deep_refresh();
+                    }
+                });
+            });
+        });
+
+        ui.add_space(12.0);
+
+        // 2. escaneo profundo de restos (tareas, drivers, registro y carpetas) - index.html line 1758
+        card().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(
+                            "Escaneo profundo de restos (Tareas, Drivers, Registro y Carpetas)",
+                        )
+                        .font(f_b(15.5))
+                        .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(
+                            "Detecta servicios con ejecutables borrados, drivers antiguos duplicados, entradas muertas del Registro y carpetas residuales.",
+                        )
+                        .font(f_r(12.0))
+                        .color(TEXT_DIM),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !self.leftover_sel.is_empty()
+                        && !st.busy
+                        && danger_btn(
+                            ui,
+                            &format!("Eliminar seleccionados ({})", self.leftover_sel.len()),
+                        )
+                    {
+                        let ids = self.leftover_sel.clone();
+                        self.leftover_sel.clear();
+                        self.leftover_synced = false;
+                        backend.clean_leftovers(ids);
+                    }
+                    if !st.busy && secondary_btn(ui, "Buscar restos") {
+                        self.leftover_synced = false;
+                        backend.scan_leftovers();
+                    }
+                });
+            });
+
+            ui.add_space(10.0);
+
+            if st.leftovers_scanned {
+                if !self.leftover_synced {
+                    self.leftover_sel.clear();
+                    for it in &st.leftovers {
+                        if it.safe_default {
+                            self.leftover_sel.insert(it.id.clone());
+                        }
+                    }
+                    self.leftover_synced = true;
+                }
+
+                if st.leftovers.is_empty() {
+                    pill_badge(ui, "Sistema limpio · 0 restos huérfanos", OK_GREEN);
+                } else {
+                    for pair in st.leftovers.chunks(2) {
+                        ui.columns(2, |cols| {
+                            for (ci, it) in pair.iter().enumerate() {
+                                inset_box().show(&mut cols[ci], |ui| {
+                                    ui.horizontal(|ui| {
+                                        let mut on = self.leftover_sel.contains(&it.id);
+                                        if pill_switch(ui, &mut on) {
+                                            if on {
+                                                self.leftover_sel.insert(it.id.clone());
+                                            } else {
+                                                self.leftover_sel.remove(&it.id);
+                                            }
+                                        }
+                                        ui.add_space(4.0);
+                                        ui.vertical(|ui| {
+                                            ui.horizontal_wrapped(|ui| {
+                                                ui.label(
+                                                    RichText::new(&it.title)
+                                                        .font(f_b(12.5))
+                                                        .color(TEXT_MAIN),
+                                                );
+                                                pill_badge(
+                                                    ui,
+                                                    &it.category,
+                                                    if it.safe_default { ac } else { WARN_AMBER },
+                                                );
+                                                if it.mb > 0.01 {
+                                                    pill_badge(
+                                                        ui,
+                                                        &format!("{:.1} MB", it.mb),
+                                                        WARN_AMBER,
+                                                    );
+                                                }
+                                            });
+                                            ui.label(
+                                                RichText::new(&it.detail)
+                                                    .font(f_r(11.0))
+                                                    .color(TEXT_DIM),
+                                            );
+                                        });
+                                    });
+                                });
+                            }
+                        });
+                        ui.add_space(6.0);
+                    }
+                }
+            } else {
+                ui.label(
+                    RichText::new(
+                        "Pulsa \"Buscar restos\" para analizar tareas muertas, drivers antiguos, Registro y carpetas residuales.",
+                    )
+                    .font(f_r(12.0))
+                    .color(TEXT_DIM),
+                );
+            }
+        });
+
+        ui.add_space(12.0);
+
+        // 3. limpiador de espacio real (temporales y cache de shaders) - index.html line 1776
+        card().show(ui, |ui| {
+            if !self.disk_synced && !st.cleanup_cats.is_empty() {
+                for c in &st.cleanup_cats {
+                    if c.default_checked && c.bytes > 0 {
+                        self.disk_sel.insert(c.id.clone());
+                    }
+                }
+                self.disk_synced = true;
+            }
+            let total_mb: f32 = st
+                .cleanup_cats
+                .iter()
+                .map(|c| c.bytes as f32 / 1_048_576.0)
+                .sum();
+
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new("Limpiador de espacio real (Temporales y caché de shaders)")
+                            .font(f_b(15.5))
+                            .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(
+                            "Elimina archivos temporales y caché gráfica sin tocar documentos, contraseñas ni datos personales.",
+                        )
+                        .font(f_r(12.0))
+                        .color(TEXT_DIM),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !self.disk_sel.is_empty() && primary_btn(ui, "Limpiar seleccionadas") {
+                        backend.run_cleanup(self.disk_sel.clone());
+                    }
+                    if secondary_btn(ui, "Escanear") {
+                        self.disk_synced = false;
+                        backend.refresh_cleanup_scan();
+                    }
+                    pill_badge(ui, &format!("{total_mb:.1} MB"), ac);
+                });
+            });
+
+            ui.add_space(10.0);
+            for pair in st.cleanup_cats.chunks(2) {
+                ui.columns(2, |cols| {
+                    for (ci, cat) in pair.iter().enumerate() {
+                        let mb = (cat.bytes as f32) / 1_048_576.0;
+                        inset_box().show(&mut cols[ci], |ui| {
+                            ui.horizontal(|ui| {
+                                let mut on = self.disk_sel.contains(&cat.id);
+                                if pill_switch(ui, &mut on) {
+                                    if on {
+                                        self.disk_sel.insert(cat.id.clone());
+                                    } else {
+                                        self.disk_sel.remove(&cat.id);
+                                    }
+                                }
+                                ui.add_space(4.0);
+                                ui.vertical(|ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(&cat.name)
+                                                .font(f_b(12.5))
+                                                .color(TEXT_MAIN),
+                                        );
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{mb:.1} MB · {} arch.",
+                                                        cat.files
+                                                    ))
+                                                    .font(f_mb(11.5))
+                                                        .color(if mb > 50.0 {
+                                                            WARN_AMBER
+                                                        } else {
+                                                            ac
+                                                        }),
+                                                );
+                                            },
+                                        );
+                                    });
+                                    ui.label(
+                                        RichText::new(&cat.desc)
+                                            .font(f_r(11.0))
+                                            .color(TEXT_DIM),
+                                    );
+                                });
+                            });
+                        });
+                    }
+                });
+                ui.add_space(6.0);
+            }
+        });
+
+        ui.add_space(12.0);
+
+        // 4. aplicaciones preinstaladas (debloat-card de index.html line 1794)
+        card().show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new("Aplicaciones preinstaladas")
+                            .font(f_b(15.5))
+                            .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(
+                            "Quita apps preinstaladas que no usas. Microsoft Edge, WebView2 y la Tienda nunca se tocan.",
+                        )
+                        .font(f_r(12.0))
+                        .color(TEXT_DIM),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !self.uwp_sel.is_empty()
+                        && danger_btn(
+                            ui,
+                            &format!("Quitar seleccionadas ({})", self.uwp_sel.len()),
+                        )
+                    {
+                        let pkgs = self.uwp_sel.clone();
+                        self.uwp_sel.clear();
+                        backend.remove_uwp(pkgs);
+                    }
+                    if primary_btn(ui, "Marcar recomendadas") {
+                        for app in &st.uwp_apps {
+                            let low = app.name.to_lowercase();
+                            if low.contains("bing")
+                                || low.contains("solitaire")
+                                || low.contains("clipchamp")
+                                || low.contains("feedback")
+                                || low.contains("gethelp")
+                                || low.contains("getstarted")
+                                || low.contains("yourphone")
+                                || low.contains("people")
+                                || low.contains("zune")
+                            {
+                                self.uwp_sel.insert(app.full_name.clone());
+                            }
+                        }
+                    }
+                    if secondary_btn(ui, "Volver a buscar") {
+                        backend.load_uwp_apps();
+                    }
+                    pill_badge(ui, &format!("{} paquetes", st.uwp_apps.len()), ac);
+                });
+            });
+
+            ui.add_space(10.0);
+            let apps: Vec<_> = st.uwp_apps.iter().take(30).collect();
+            for pair in apps.chunks(2) {
+                ui.columns(2, |cols| {
+                    for (ci, app) in pair.iter().enumerate() {
+                        inset_box().show(&mut cols[ci], |ui| {
+                            ui.horizontal(|ui| {
+                                let mut on = self.uwp_sel.contains(&app.full_name);
+                                if pill_switch(ui, &mut on) {
+                                    if on {
+                                        self.uwp_sel.insert(app.full_name.clone());
+                                    } else {
+                                        self.uwp_sel.remove(&app.full_name);
+                                    }
+                                }
+                                ui.add_space(4.0);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&app.name).font(f_sb(12.5)).color(TEXT_MAIN),
+                                    )
+                                    .truncate(),
+                                );
+                            });
+                        });
+                    }
+                });
+                ui.add_space(5.0);
+            }
+        });
+    }
+}

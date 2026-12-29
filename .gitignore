@@ -1,14 +1,10 @@
-# Python
-__pycache__/
-.pytest_cache/
-*.py[cod]
-*$py.class
-*.log
+# Rust
+vortex-rust/target/
+**/*.rs.bk
+*.bak
 
-# Entornos virtuales
-venv/
-env/
-.env
+# Logs
+*.log
 
 # Editores e IDEs
 .vscode/
