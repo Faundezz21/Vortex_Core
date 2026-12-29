@@ -1276,6 +1276,7 @@ pub fn get_brightness() -> Option<i32> {
     String::from_utf8_lossy(&out.stdout).trim().parse::<i32>().ok()
 }
 
+#[allow(dead_code)]
 pub fn set_brightness(level: i32) -> bool {
     let clamped = level.clamp(5, 100);
     let ps = format!(

@@ -196,22 +196,36 @@ fn sep(ui: &mut egui::Ui) {
     );
 }
 
-fn paint_animated_fan_rotor(p: &Painter, c: Pos2, rad: f32, angle: f32, col: Color32) {
+pub fn paint_animated_fan_rotor(p: &Painter, c: Pos2, rad: f32, angle: f32, col: Color32) {
+    // aro exterior sutil y 5 aspas curvas tipo turbina
     p.circle_stroke(
         c,
         rad,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 110)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 120)),
     );
-    for k in 0..3 {
-        let a = angle + (k as f32) * (std::f32::consts::TAU / 3.0);
-        let tip = Pos2::new(c.x + a.cos() * (rad * 0.82), c.y + a.sin() * (rad * 0.82));
-        let side = Pos2::new(
-            c.x + (a + 0.55).cos() * (rad * 0.45),
-            c.y + (a + 0.55).sin() * (rad * 0.45),
+    let blades = 5usize;
+    for k in 0..blades {
+        let a = angle + (k as f32) * (std::f32::consts::TAU / blades as f32);
+        let p0 = Pos2::new(c.x + a.cos() * (rad * 0.22), c.y + a.sin() * (rad * 0.22));
+        let p1 = Pos2::new(
+            c.x + (a + 0.38).cos() * (rad * 0.56),
+            c.y + (a + 0.38).sin() * (rad * 0.56),
         );
-        p.add(egui::Shape::line(vec![c, side, tip], Stroke::new(1.5_f32, col)));
+        let p2 = Pos2::new(
+            c.x + (a + 0.62).cos() * (rad * 0.84),
+            c.y + (a + 0.62).sin() * (rad * 0.84),
+        );
+        let p3 = Pos2::new(
+            c.x + (a + 0.14).cos() * (rad * 0.72),
+            c.y + (a + 0.14).sin() * (rad * 0.72),
+        );
+        p.add(egui::Shape::convex_polygon(
+            vec![p0, p1, p2, p3],
+            Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 225),
+            Stroke::NONE,
+        ));
     }
-    p.circle_filled(c, 1.5, col);
+    p.circle_filled(c, (rad * 0.24).max(1.5), col);
 }
 
 // iconos vectoriales nitidos del reproductor spotify (sin caracteres ascii rancios)

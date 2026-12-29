@@ -6,13 +6,13 @@ use eframe::egui::{
 use crate::backend::dualsense::{DualSenseConfig, DualSenseLiveInput};
 use crate::backend::{EngineState, VortexBackend};
 use crate::theme::{
-    accent, card, draw_vortex_logo, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET,
-    BORDER_HI, BORDER_LINE, OK_GREEN, SURFACE_2, SURFACE_3, TEXT_DIM, TEXT_FAINT, TEXT_MAIN, Tone,
+    accent, card, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET,
+    BORDER_HI, BORDER_LINE, OK_GREEN, SURFACE_2, SURFACE_3, TEXT_DIM, TEXT_FAINT, TEXT_MAIN,
 };
 use crate::ui::huds::hud_theme_palette;
 use crate::widgets::{
-    device_icon_box, pill_badge, pill_choice_btn, pill_switch, primary_btn, ps5_switch_with_label,
-    secondary_btn, slim_bar, vortex_slider_i32, vortex_slider_styled, DeviceGlyph,
+    pill_badge, pill_choice_btn, pill_switch, primary_btn, ps5_switch_with_label,
+    secondary_btn, slim_bar, vortex_slider_i32, vortex_slider_styled,
 };
 
 const SWATCHES: [(&str, [u8; 3]); 9] = [
@@ -113,112 +113,6 @@ impl GamepadView {
         self.ensure_textures(ui.ctx());
         self.sync_from_state(st);
         let ac = accent();
-        let gp = &st.gamepad;
-
-        // 1. cabecera estilo ps5 control center (.ps5-hub-hero) con logo oficial Vortex
-        card().tone(Tone::Hero).pad(18).show(ui, |ui| {
-            let hero_avail = ui.available_width();
-            ui.horizontal_wrapped(|ui| {
-                draw_vortex_logo(ui, 42.0);
-                ui.add_space(6.0);
-                let head_w = (hero_avail - 255.0).max(210.0);
-                ui.allocate_ui_with_layout(
-                    Vec2::new(head_w, 0.0),
-                    egui::Layout::top_down(egui::Align::LEFT),
-                    |ui| {
-                        ui.horizontal(|ui| {
-                            let (dr, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                            ui.painter().circle_filled(dr.center(), 3.6, ac);
-                            ui.label(
-                                RichText::new("GAME CONTROL CENTER")
-                                    .font(f_b(10.5))
-                                    .color(ac),
-                            );
-                        });
-                        ui.add_space(2.0);
-                        ui.label(RichText::new("Hub de juego").font(f_b(22.0)).color(TEXT_MAIN));
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(
-                                    "Telemetría en tiempo real, perfil visual del HUD, estudio DualSense/Xbox y aceleración automática.",
-                                )
-                                .font(f_r(12.5))
-                                .color(TEXT_DIM),
-                            )
-                            .wrap(),
-                        );
-                    },
-                );
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_btn(ui, "Estudio de Mando →") {
-                        self.modal_open = true;
-                    }
-                });
-            });
-
-            ui.add_space(10.0);
-            // tarjeta rapida del mando ps5 / xbox con conexion bluetooth/usb y apertura del modal
-            inset_box().show(ui, |ui| {
-                let row_avail = ui.available_width();
-                ui.horizontal_wrapped(|ui| {
-                    device_icon_box(
-                        ui,
-                        DeviceGlyph::Gamepad,
-                        if gp.dualsense_connected { OK_GREEN } else { ac },
-                    );
-                    ui.add_space(4.0);
-                    let sub_w = (row_avail - 260.0).max(190.0);
-                    ui.allocate_ui_with_layout(
-                        Vec2::new(sub_w, 0.0),
-                        egui::Layout::top_down(egui::Align::LEFT),
-                        |ui| {
-                            let t = if gp.dualsense_connected {
-                                format!(
-                                    "DualSense conectado vía {} · {}",
-                                    gp.connection_type, gp.emulated_as
-                                )
-                            } else {
-                                String::from("Mando inalámbrico DualSense / Xbox")
-                            };
-                            ui.label(RichText::new(t).font(f_b(13.0)).color(TEXT_MAIN));
-                            let sub = if gp.dualsense_connected {
-                                let bat = gp
-                                    .battery_pct
-                                    .map(|b| format!("Batería {b}% · "))
-                                    .unwrap_or_default();
-                                format!("{bat}Gatillos adaptativos, LEDs y sticks activos")
-                            } else {
-                                String::from(
-                                    "Conecta por cable USB o Bluetooth para iluminación, gatillos DualSenseX y emulación XInput/DS4",
-                                )
-                            };
-                            ui.add(
-                                egui::Label::new(RichText::new(sub).font(f_r(11.5)).color(TEXT_DIM))
-                                    .wrap(),
-                            );
-                        },
-                    );
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if secondary_btn(ui, "Reconectar") {
-                            backend.reconnect_dualsense();
-                        }
-                        if secondary_btn(ui, "Bluetooth") {
-                            backend.pair_bluetooth_dualsense();
-                        }
-                        if !gp.vigem_installed
-                            && !st.busy
-                            && primary_btn(ui, "Instalar ViGEmBus")
-                        {
-                            backend.install_vigembus();
-                        }
-                    });
-                });
-            });
-        });
-
-        ui.add_space(12.0);
 
         // 2. overlay en juego (.ov-card .ps5-card, index.html lines 1052-1174)
         let mut gcfg = st.game_hud.clone();
@@ -478,6 +372,7 @@ impl GamepadView {
                     |ui| {
                         // 1. datos que se muestran (8 chips exactos de index.html line 1089)
                         inset_box().show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
                             ui.label(
                                 RichText::new("Datos que se muestran")
                                     .font(f_sb(12.0))
@@ -511,6 +406,7 @@ impl GamepadView {
 
                         // 2. posicion en pantalla + atajo
                         inset_box().show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
                             ui.columns(2, |pcols| {
                                 pcols[0].label(
                                     RichText::new("Posición en pantalla")
@@ -542,6 +438,7 @@ impl GamepadView {
 
                         // 3. los 8 temas visuales con su punto de color (index.html line 1121)
                         inset_box().show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
                             ui.label(
                                 RichText::new("Tema")
                                     .font(f_sb(12.0))
@@ -607,6 +504,7 @@ impl GamepadView {
 
                         // 4. trio: estilo | tamano | opacidad del fondo
                         inset_box().show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
                             if right_w >= 480.0 {
                                 ui.columns(3, |tcols| {
                                     tcols[0].label(
@@ -776,6 +674,7 @@ impl GamepadView {
             ui.add_space(10.0);
             let render_sp_left = |ui: &mut egui::Ui, scfg: &mut crate::backend::overlays::SpotifyHudConfig| {
                 inset_box().show(ui, |ui| {
+                    ui.set_min_height(132.0);
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new("Transparencia")
@@ -823,6 +722,7 @@ impl GamepadView {
             };
             let render_sp_right = |ui: &mut egui::Ui, scfg: &mut crate::backend::overlays::SpotifyHudConfig| {
                 inset_box().show(ui, |ui| {
+                    ui.set_min_height(132.0);
                     ui.label(
                         RichText::new("Posición en pantalla")
                             .font(f_sb(12.0))
@@ -927,35 +827,6 @@ impl GamepadView {
             }
         });
 
-        ui.add_space(12.0);
-
-        // 4. modo juego automatico (.ps5-gm-card de index.html line 1235)
-        card().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("Modo juego automático")
-                            .font(f_b(17.0))
-                            .color(TEXT_MAIN),
-                    );
-                    ui.label(
-                        RichText::new(
-                            "Al detectar un juego pasa a Rendimiento (CPU al máximo y ventiladores al 100%). Al cerrarlo, vuelve automáticamente al modo anterior.",
-                        )
-                        .font(f_r(12.0))
-                        .color(TEXT_DIM),
-                    );
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut gm = st.game_mode_auto;
-                    if ps5_switch_with_label(ui, &mut gm)
-                        && let Ok(mut g) = backend.state.lock()
-                    {
-                        g.game_mode_auto = gm;
-                    }
-                });
-            });
-        });
     }
 
     // modal completo #gamepad-studio-modal de pantalla completa (replica 1:1 de index.html lines 1831-2270 y style.css lines 1580-2420)

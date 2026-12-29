@@ -86,6 +86,7 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                             Vec2::new(info_w, 0.0),
                             egui::Layout::top_down(egui::Align::LEFT),
                             |ui| {
+                                ui.set_min_width(info_w);
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 6.0;
                                     let mfg_tag = if hw.manufacturer.is_empty() {

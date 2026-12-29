@@ -1,50 +1,82 @@
 // pestana arranque: replica 1:1 de tab-startup en index.html (.startup-grid en 2 columnas con icono inicial y pills)
-use eframe::egui::{self, RichText, Sense, Vec2};
-use crate::backend::audio_startup::StartupApp;
+use eframe::egui::{
+    self, Color32, ColorImage, CornerRadius, Pos2, RichText, Sense, Stroke, TextureHandle,
+    TextureOptions, Vec2,
+};
+use std::collections::HashMap;
+use crate::backend::audio_startup::{extract_startup_icon_rgba, StartupApp};
 use crate::backend::{EngineState, VortexBackend};
 use crate::theme::{
-    accent, blend_dark, card, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET, OK_GREEN, SURFACE_3,
-    TEXT_DIM, TEXT_FAINT, TEXT_MAIN,
+    accent, blend_dark, card, f_b, f_mb, f_r, inset_box, BG_INSET, BORDER_LINE, OK_GREEN,
+    SURFACE_2, SURFACE_3, TEXT_DIM, TEXT_FAINT, TEXT_MAIN,
 };
 use crate::widgets::{pill_badge, pill_switch};
 
 #[derive(Default)]
 pub struct StartupView {
     pub filter: String,
+    pub icons: HashMap<String, Option<TextureHandle>>,
+}
+
+fn load_startup_icon(
+    ctx: &egui::Context,
+    cache: &mut HashMap<String, Option<TextureHandle>>,
+    app: &StartupApp,
+) -> Option<TextureHandle> {
+    let key = format!("{}|{}", app.name, app.command);
+    if let Some(cached) = cache.get(&key) {
+        return cached.clone();
+    }
+    let tex = extract_startup_icon_rgba(&app.command).map(|(w, h, rgba)| {
+        let ci = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+        ctx.load_texture(format!("st_ic_{key}"), ci, TextureOptions::LINEAR)
+    });
+    cache.insert(key, tex.clone());
+    tex
 }
 
 fn render_startup_item(
     ui: &mut egui::Ui,
     backend: &VortexBackend,
     app: &StartupApp,
-    ac: egui::Color32,
+    icons: &mut HashMap<String, Option<TextureHandle>>,
+    ac: Color32,
 ) {
     inset_box().show(ui, |ui| {
         ui.horizontal(|ui| {
-            let ch = app
-                .name
-                .chars()
-                .next()
-                .unwrap_or('A')
-                .to_uppercase()
-                .to_string();
+            let icon_tex = load_startup_icon(ui.ctx(), icons, app);
             let (ir, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
-            ui.painter().rect_filled(
-                ir,
-                9.0,
-                if app.enabled {
-                    blend_dark(BG_INSET, ac, 0.18)
-                } else {
-                    SURFACE_3
-                },
-            );
-            ui.painter().text(
-                ir.center(),
-                egui::Align2::CENTER_CENTER,
-                ch,
-                f_b(14.0),
-                if app.enabled { ac } else { TEXT_DIM },
-            );
+            if let Some(tex) = icon_tex {
+                ui.painter()
+                    .rect_filled(ir, CornerRadius::same(8), Color32::from_rgb(16, 22, 36));
+                egui::Image::new((tex.id(), Vec2::splat(24.0)))
+                    .corner_radius(CornerRadius::same(5))
+                    .paint_at(ui, ir.shrink(5.0));
+            } else {
+                let ch = app
+                    .name
+                    .chars()
+                    .next()
+                    .unwrap_or('A')
+                    .to_uppercase()
+                    .to_string();
+                ui.painter().rect_filled(
+                    ir,
+                    8.0,
+                    if app.enabled {
+                        blend_dark(BG_INSET, ac, 0.18)
+                    } else {
+                        SURFACE_3
+                    },
+                );
+                ui.painter().text(
+                    ir.center(),
+                    egui::Align2::CENTER_CENTER,
+                    ch,
+                    f_b(14.0),
+                    if app.enabled { ac } else { TEXT_DIM },
+                );
+            }
 
             ui.add_space(6.0);
 
@@ -135,15 +167,53 @@ impl StartupView {
             });
 
             ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Filtrar:").font(f_sb(12.0)).color(TEXT_DIM));
-                let filter_w = (avail_w - 70.0).clamp(160.0, 340.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.filter)
-                        .hint_text("Buscar app (Discord, Steam, Spotify...)")
-                        .desired_width(filter_w),
-                );
-            });
+            let filter_w = (avail_w - 4.0).clamp(200.0, 360.0);
+            egui::Frame::new()
+                .fill(SURFACE_2)
+                .stroke(Stroke::new(1.0_f32, BORDER_LINE))
+                .corner_radius(CornerRadius::same(9))
+                .inner_margin(egui::Margin::symmetric(10, 6))
+                .show(ui, |ui| {
+                    ui.set_max_width(filter_w);
+                    ui.horizontal(|ui| {
+                        let (sr, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        let p = ui.painter();
+                        let st_ic = Stroke::new(1.5_f32, TEXT_DIM);
+                        p.circle_stroke(Pos2::new(sr.center().x - 1.5, sr.center().y - 1.5), 4.8, st_ic);
+                        p.line_segment(
+                            [
+                                Pos2::new(sr.center().x + 2.0, sr.center().y + 2.0),
+                                Pos2::new(sr.center().x + 5.8, sr.center().y + 5.8),
+                            ],
+                            st_ic,
+                        );
+                        ui.add_space(4.0);
+                        let edit_w = (filter_w - if self.filter.is_empty() { 40.0 } else { 62.0 }).max(120.0);
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.filter)
+                                .frame(false)
+                                .hint_text("Buscar app (Discord, Steam, Spotify...)")
+                                .desired_width(edit_w),
+                        );
+                        if !self.filter.is_empty() {
+                            let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                            if cresp.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            let ccol = if cresp.hovered() { TEXT_MAIN } else { TEXT_DIM };
+                            ui.painter().text(
+                                cr.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "×",
+                                f_b(14.0),
+                                ccol,
+                            );
+                            if cresp.clicked() {
+                                self.filter.clear();
+                            }
+                        }
+                    });
+                });
 
             ui.add_space(10.0);
             let q = self.filter.to_lowercase();
@@ -173,11 +243,11 @@ impl StartupView {
 
             for chunk in filtered.chunks(cols_count) {
                 if cols_count == 1 {
-                    render_startup_item(ui, backend, chunk[0], ac);
+                    render_startup_item(ui, backend, chunk[0], &mut self.icons, ac);
                 } else {
                     ui.columns(cols_count, |cols| {
                         for (ci, app) in chunk.iter().enumerate() {
-                            render_startup_item(&mut cols[ci], backend, app, ac);
+                            render_startup_item(&mut cols[ci], backend, app, &mut self.icons, ac);
                         }
                     });
                 }

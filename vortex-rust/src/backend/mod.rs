@@ -586,6 +586,7 @@ impl VortexBackend {
         );
     }
 
+    #[allow(dead_code)]
     pub fn install_vigembus(&self) {
         if let Ok(mut g) = self.state.lock() {
             g.busy = true;
@@ -842,6 +843,7 @@ impl VortexBackend {
         });
     }
 
+    #[allow(dead_code)]
     pub fn change_brightness(&self, val: i32) {
         if let Ok(mut g) = self.state.lock() {
             g.brightness = val;

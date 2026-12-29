@@ -6,7 +6,7 @@ use crate::theme::{
     accent, accent_bg, blend_dark, card, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET, BORDER_HI,
     BORDER_LINE, ERR_RED, OK_GREEN, SURFACE_2, TEXT_DIM, TEXT_FAINT, TEXT_MAIN, Tone, WARN_AMBER,
 };
-use crate::widgets::{pill_badge, pill_choice_btn, primary_btn, secondary_btn, vortex_slider_i32};
+use crate::widgets::{pill_badge, pill_choice_btn, primary_btn, secondary_btn};
 
 #[derive(Clone, Debug)]
 struct LayoutNode {
@@ -25,8 +25,6 @@ struct LayoutNode {
 #[derive(Default)]
 pub struct DisplayView {
     pub selected_idx: usize,
-    pub pending_br: i32,
-    pub br_init: bool,
     nodes: Vec<LayoutNode>,
     topo_sig: String,
     layout_dirty: bool,
@@ -145,10 +143,6 @@ impl DisplayView {
     }
 
     pub fn render(&mut self, ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineState) {
-        if !self.br_init {
-            self.pending_br = st.brightness;
-            self.br_init = true;
-        }
         if self.selected_idx >= st.monitors.len() {
             self.selected_idx = 0;
         }
@@ -907,39 +901,5 @@ impl DisplayView {
                 });
             }
         }
-
-        ui.add_space(12.0);
-
-        // 6. brillo del panel integrado
-        card().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("Brillo del panel integrado")
-                            .font(f_b(15.0))
-                            .color(TEXT_MAIN),
-                    );
-                    ui.label(
-                        RichText::new(
-                            "Ajuste directo sobre la retroiluminación WMI del panel interno del notebook.",
-                        )
-                        .font(f_r(12.0))
-                        .color(TEXT_DIM),
-                    );
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(format!("{}%", self.pending_br))
-                            .font(f_b(13.5))
-                            .color(ac),
-                    );
-                });
-            });
-            ui.add_space(8.0);
-            let (_, committed) = vortex_slider_i32(ui, &mut self.pending_br, 5..=100, ac);
-            if committed {
-                backend.change_brightness(self.pending_br);
-            }
-        });
     }
 }

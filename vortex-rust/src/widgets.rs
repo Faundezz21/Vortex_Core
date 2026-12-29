@@ -9,7 +9,6 @@ use crate::theme::{
     TEXT_FAINT, TEXT_MAIN,
 };
 
-const PS5_DARK_TEXT: Color32 = Color32::from_rgb(9, 13, 22);
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum NavIcon {
@@ -1001,28 +1000,28 @@ pub fn chip_pill(ui: &mut egui::Ui, text: &str) {
     p.galley(text_pos, galley, TEXT_DIM);
 }
 
-// pildora segmentada: inactiva en azul noche oscuro (#0c1221) y activa en blanco ps5 (#ffffff) igual a captura-pantalla.png
+// pildora segmentada: inactiva en azul noche oscuro (#0c1221) y activa con acento sutil
 pub fn pill_choice_btn(ui: &mut egui::Ui, label: &str, active: bool, min_w: f32) -> bool {
-    let fg = if active { PS5_DARK_TEXT } else { TEXT_MAIN };
+    let fg = if active { Color32::WHITE } else { TEXT_DIM };
     let bg = if active {
-        Color32::WHITE
+        accent_bg()
     } else {
         Color32::from_rgb(11, 17, 31)
     };
     let stroke = if active {
-        Stroke::new(1.0_f32, Color32::WHITE)
+        Stroke::new(1.3_f32, accent())
     } else {
         Stroke::new(1.0_f32, Color32::from_rgb(31, 43, 68))
     };
     let btn = egui::Button::new(
         RichText::new(label)
-            .font(if active { f_b(12.0) } else { f_sb(12.0) })
+            .font(if active { f_b(11.5) } else { f_sb(11.5) })
             .color(fg),
     )
     .fill(bg)
     .stroke(stroke)
-    .corner_radius(CornerRadius::same(99))
-    .min_size(Vec2::new(min_w, 33.0));
+    .corner_radius(CornerRadius::same(9))
+    .min_size(Vec2::new(min_w, 30.0));
     let r = ui.add(btn);
     if r.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

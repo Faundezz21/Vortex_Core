@@ -14,5 +14,6 @@ vortex-rust/target/
 build/
 dist/
 *.exe
+!tools/PresentMon.exe
 *.msi
 *.zip

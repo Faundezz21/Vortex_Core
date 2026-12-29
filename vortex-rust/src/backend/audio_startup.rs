@@ -19,6 +19,138 @@ pub struct StartupApp {
     pub enabled: bool,
 }
 
+fn extract_exe_from_command(cmd: &str) -> Option<String> {
+    let t = cmd.trim();
+    if t.is_empty() {
+        return None;
+    }
+    let raw = if let Some(rest) = t.strip_prefix('"') {
+        rest.split('"').next().unwrap_or("")
+    } else if let Some(idx) = t.to_lowercase().find(".exe") {
+        &t[..idx + 4]
+    } else {
+        t.split_whitespace().next().unwrap_or("")
+    };
+    let expanded = if raw.contains('%') {
+        let mut s = raw.to_string();
+        for (k, v) in std::env::vars() {
+            let pat = format!("%{k}%");
+            if s.to_lowercase().contains(&pat.to_lowercase()) {
+                let re_len = pat.len();
+                if let Some(pos) = s.to_lowercase().find(&pat.to_lowercase()) {
+                    s.replace_range(pos..pos + re_len, &v);
+                }
+            }
+        }
+        s
+    } else {
+        raw.to_string()
+    };
+    if Path::new(&expanded).is_file() {
+        Some(expanded)
+    } else {
+        None
+    }
+}
+
+pub fn extract_startup_icon_rgba(command: &str) -> Option<(u32, u32, Vec<u8>)> {
+    use std::mem::{size_of, zeroed};
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
+    };
+    use windows_sys::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+
+    let exe_path = extract_exe_from_command(command)?;
+    let wide: Vec<u16> = exe_path.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let mut sfi: SHFILEINFOW = zeroed();
+        let res = SHGetFileInfoW(
+            wide.as_ptr(),
+            0,
+            &mut sfi,
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        );
+        if res == 0 || sfi.hIcon.is_null() {
+            return None;
+        }
+        let hicon = sfi.hIcon;
+        let mut ii: ICONINFO = zeroed();
+        if GetIconInfo(hicon, &mut ii) == 0 {
+            DestroyIcon(hicon);
+            return None;
+        }
+        let hbm = if !ii.hbmColor.is_null() {
+            ii.hbmColor
+        } else {
+            ii.hbmMask
+        };
+        let mut bm: BITMAP = zeroed();
+        let got = windows_sys::Win32::Graphics::Gdi::GetObjectW(
+            hbm as _,
+            size_of::<BITMAP>() as i32,
+            &mut bm as *mut BITMAP as _,
+        );
+        if got == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0 {
+            if !ii.hbmColor.is_null() {
+                DeleteObject(ii.hbmColor as _);
+            }
+            if !ii.hbmMask.is_null() {
+                DeleteObject(ii.hbmMask as _);
+            }
+            DestroyIcon(hicon);
+            return None;
+        }
+
+        let w = bm.bmWidth as u32;
+        let h = bm.bmHeight as u32;
+        let mut bmi: BITMAPINFO = zeroed();
+        bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = w as i32;
+        bmi.bmiHeader.biHeight = -(h as i32); // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        let hdc = CreateCompatibleDC(null_mut());
+        let ok = if !hdc.is_null() {
+            let lines = GetDIBits(
+                hdc,
+                hbm as _,
+                0,
+                h,
+                buf.as_mut_ptr() as _,
+                &mut bmi,
+                DIB_RGB_COLORS,
+            );
+            DeleteDC(hdc);
+            lines > 0
+        } else {
+            false
+        };
+        if !ii.hbmColor.is_null() {
+            DeleteObject(ii.hbmColor as _);
+        }
+        if !ii.hbmMask.is_null() {
+            DeleteObject(ii.hbmMask as _);
+        }
+        DestroyIcon(hicon);
+
+        if !ok {
+            return None;
+        }
+        // bgra -> rgba
+        for px in buf.chunks_exact_mut(4) {
+            px.swap(0, 2);
+        }
+        Some((w, h, buf))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AudioAppSession {
     pub pid: u32,
