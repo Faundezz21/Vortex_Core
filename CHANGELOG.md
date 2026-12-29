@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.0.0
+
+### Reescritura completa en Rust puro (OpenGL + Win32) y nuevos HUDs flotantes
+- **Motor 100% Rust nativo (`vortex-rust/`):** migración completa desde Python/WebView2 a `eframe`/`egui` OpenGL nativo sin procesos secundarios pesados ni dependencias de navegador.
+- **HUD de juegos y HUD de Spotify (`ui/huds.rs`, `backend/overlays.rs`):**
+  - Barra gamer compacta de una sola línea (`32 px`) con lectura real de FPS en vivo vía `PresentMon 2.6.0` ETW, iconos vectoriales propios (CPU, GPU, VRAM, RAM, rotor de ventilador animado, audífonos y mando), alertas térmicas por color y opacidad real `LWA_ALPHA`.
+  - Mini reproductor flotante de Spotify (`320×36`) con carátula real GSMTC, control de volumen por app, barra alineada al HUD gamer y auto-ocultado tras pausa prolongada.
+- **Bandeja Win32 nativa, elevación automática y limpieza:** menú contextual rápido en iconos ocultos con selector de salidas de audio (`IPolicyConfig`), autoelevación UAC (`RUNASADMIN` + `schtasks /RL HIGHEST`), sincronización de instalación y limpieza profunda del sistema.
+
 ## 7.16.0
 
 ### Ventana nativa WebView2, mejoras del HUD de Spotify, DualSense USB y optimización

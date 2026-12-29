@@ -60,13 +60,13 @@ jobs:
       - name: ⚙️ Compilar Binario Nativo Rust (Release)
         shell: powershell
         run: |
+          New-Item -ItemType Directory -Path dist\VortexCoreHub -Force | Out-Null
+          Copy-Item vortex_icon.ico dist\VortexCoreHub\vortex_icon.ico -Force
           Push-Location vortex-rust
           cargo build --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          New-Item -ItemType Directory -Path dist\VortexCoreHub -Force | Out-Null
           Copy-Item vortex-rust\target\release\vortex_hub.exe dist\VortexCoreHub\VortexCoreHub.exe -Force
-          Copy-Item vortex_icon.ico dist\VortexCoreHub\vortex_icon.ico -Force
 
       - name: 🛠️ Instalar Inno Setup y Compilar Instalador Oficial
         shell: powershell
