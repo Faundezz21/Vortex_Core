@@ -955,25 +955,50 @@ pub fn sparkline(ui: &mut egui::Ui, history: &[f32], color: Color32, height: f32
 }
 
 pub fn pill_badge(ui: &mut egui::Ui, text: &str, color: Color32) {
-    egui::Frame::new()
-        .fill(blend_dark(BG_INSET, color, 0.16))
-        .stroke(Stroke::new(1.0_f32, blend_dark(BORDER_LINE, color, 0.48)))
-        .corner_radius(CornerRadius::same(99))
-        .inner_margin(egui::Margin::symmetric(10, 3))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).font(f_sb(11.0)).color(color));
-        });
+    // tamano exacto para que nunca se estire a lo alto de la fila ni forme circulos gigantes
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), f_sb(11.0), color);
+    let sz = Vec2::new((galley.size().x + 16.0).ceil(), 22.0);
+    let (rect, _) = ui.allocate_exact_size(sz, Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(
+        rect,
+        CornerRadius::same(6),
+        blend_dark(BG_INSET, color, 0.14),
+    );
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(6),
+        Stroke::new(1.0_f32, blend_dark(BORDER_LINE, color, 0.42)),
+        egui::StrokeKind::Inside,
+    );
+    let text_pos = Pos2::new(
+        rect.center().x - galley.size().x * 0.5,
+        rect.center().y - galley.size().y * 0.5,
+    );
+    p.galley(text_pos, galley, color);
 }
 
 pub fn chip_pill(ui: &mut egui::Ui, text: &str) {
-    egui::Frame::new()
-        .fill(Color32::from_rgb(12, 18, 33))
-        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(30, 42, 66)))
-        .corner_radius(CornerRadius::same(99))
-        .inner_margin(egui::Margin::symmetric(11, 4))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).font(f_sb(11.0)).color(TEXT_DIM));
-        });
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), f_sb(11.0), TEXT_DIM);
+    let sz = Vec2::new((galley.size().x + 18.0).ceil(), 23.0);
+    let (rect, _) = ui.allocate_exact_size(sz, Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same(7), Color32::from_rgb(12, 18, 33));
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(7),
+        Stroke::new(1.0_f32, Color32::from_rgb(30, 42, 66)),
+        egui::StrokeKind::Inside,
+    );
+    let text_pos = Pos2::new(
+        rect.center().x - galley.size().x * 0.5,
+        rect.center().y - galley.size().y * 0.5,
+    );
+    p.galley(text_pos, galley, TEXT_DIM);
 }
 
 // pildora segmentada: inactiva en azul noche oscuro (#0c1221) y activa en blanco ps5 (#ffffff) igual a captura-pantalla.png

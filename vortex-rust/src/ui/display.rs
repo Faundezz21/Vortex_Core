@@ -514,12 +514,14 @@ impl DisplayView {
                         );
                     }
 
-                    // evitar superposicion al soltar una caja arrastrada
+                    // ajustar al borde mas cercano sin superposicion ni huecos (igual que Configuracion de Windows)
                     if let Some(d_idx) = snap_release {
                         let mw = self.nodes[d_idx].w;
                         let mh = self.nodes[d_idx].h;
                         let mut fx = self.nodes[d_idx].x;
                         let mut fy = self.nodes[d_idx].y;
+                        let mut best_dist = f32::INFINITY;
+                        let mut best_pos = (fx, fy);
                         for j in 0..node_len {
                             if j == d_idx || !self.nodes[j].attached {
                                 continue;
@@ -528,22 +530,39 @@ impl DisplayView {
                             let oy = self.nodes[j].y;
                             let ow = self.nodes[j].w;
                             let oh = self.nodes[j].h;
-                            if rects_overlap(fx, fy, mw, mh, ox, oy, ow, oh) {
-                                let cands = [
-                                    (ox + ow, fy),
-                                    (ox - mw, fy),
-                                    (fx, oy + oh),
-                                    (fx, oy - mh),
-                                ];
-                                if let Some(&(bx, by)) = cands.iter().min_by(|a, b| {
-                                    let da = (a.0 - fx).hypot(a.1 - fy);
-                                    let db = (b.0 - fx).hypot(b.1 - fy);
-                                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
-                                }) {
-                                    fx = bx;
-                                    fy = by;
+                            let cands = [
+                                (ox + ow, fy.clamp(oy - mh + 120.0, oy + oh - 120.0)),
+                                (ox - mw, fy.clamp(oy - mh + 120.0, oy + oh - 120.0)),
+                                (fx.clamp(ox - mw + 120.0, ox + ow - 120.0), oy + oh),
+                                (fx.clamp(ox - mw + 120.0, ox + ow - 120.0), oy - mh),
+                            ];
+                            for &(cx, cy) in &cands {
+                                let overlaps = (0..node_len).any(|k| {
+                                    k != d_idx
+                                        && self.nodes[k].attached
+                                        && rects_overlap(
+                                            cx,
+                                            cy,
+                                            mw,
+                                            mh,
+                                            self.nodes[k].x,
+                                            self.nodes[k].y,
+                                            self.nodes[k].w,
+                                            self.nodes[k].h,
+                                        )
+                                });
+                                if !overlaps {
+                                    let dist = (cx - fx).hypot(cy - fy);
+                                    if dist < best_dist {
+                                        best_dist = dist;
+                                        best_pos = (cx, cy);
+                                    }
                                 }
                             }
+                        }
+                        if best_dist.is_finite() {
+                            fx = best_pos.0;
+                            fy = best_pos.1;
                         }
                         self.nodes[d_idx].x = fx;
                         self.nodes[d_idx].y = fy;

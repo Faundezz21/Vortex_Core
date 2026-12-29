@@ -607,14 +607,16 @@ pub fn enumerate_monitors() -> Vec<MonitorEntry> {
         }
     }
 
-    // orden espacial natural de izquierda a derecha en el escritorio (activas primero por pos_x, desconectadas al final)
-    result.sort_by(|a, b| {
-        b.attached
-            .cmp(&a.attached)
-            .then_with(|| a.pos_x.cmp(&b.pos_x))
-            .then_with(|| a.pos_y.cmp(&b.pos_y))
-            .then_with(|| a.device_name.cmp(&b.device_name))
-    });
+    // orden nativo de Windows (\\.\DISPLAY1, DISPLAY2, DISPLAY3...) para que los numeros coincidan con Configuracion de pantalla
+    fn display_sort_key(dev: &str) -> (u8, u32, &str) {
+        if let Some(num_str) = dev.strip_prefix(r"\\.\DISPLAY")
+            && let Ok(n) = num_str.parse::<u32>()
+        {
+            return (0, n, dev);
+        }
+        (1, u32::MAX, dev)
+    }
+    result.sort_by(|a, b| display_sort_key(&a.device_name).cmp(&display_sort_key(&b.device_name)));
 
     result
 }
@@ -1488,6 +1490,8 @@ mod tests {
                 m.current_hz
             );
         }
-        assert!(!mons.is_empty());
+        if std::env::var_os("CI").is_none() {
+            assert!(!mons.is_empty());
+        }
     }
 }

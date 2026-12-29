@@ -6,7 +6,7 @@ use eframe::egui::{
 use crate::backend::dualsense::{DualSenseConfig, DualSenseLiveInput};
 use crate::backend::{EngineState, VortexBackend};
 use crate::theme::{
-    accent, card, draw_vortex_logo, f_b, f_mb, f_r, f_sb, inset_box, BG_CANVAS, BG_INSET,
+    accent, card, draw_vortex_logo, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET,
     BORDER_HI, BORDER_LINE, OK_GREEN, SURFACE_2, SURFACE_3, TEXT_DIM, TEXT_FAINT, TEXT_MAIN, Tone,
 };
 use crate::ui::huds::hud_theme_palette;
@@ -117,52 +117,50 @@ impl GamepadView {
 
         // 1. cabecera estilo ps5 control center (.ps5-hub-hero) con logo oficial Vortex
         card().tone(Tone::Hero).pad(18).show(ui, |ui| {
-            ui.horizontal(|ui| {
+            let hero_avail = ui.available_width();
+            ui.horizontal_wrapped(|ui| {
                 draw_vortex_logo(ui, 42.0);
                 ui.add_space(6.0);
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        let (dr, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                        ui.painter().circle_filled(dr.center(), 3.6, ac);
-                        ui.label(
-                            RichText::new("GAME CONTROL CENTER")
-                                .font(f_b(10.5))
-                                .color(ac),
+                let head_w = (hero_avail - 255.0).max(210.0);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(head_w, 0.0),
+                    egui::Layout::top_down(egui::Align::LEFT),
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            let (dr, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
+                            ui.painter().circle_filled(dr.center(), 3.6, ac);
+                            ui.label(
+                                RichText::new("GAME CONTROL CENTER")
+                                    .font(f_b(10.5))
+                                    .color(ac),
+                            );
+                        });
+                        ui.add_space(2.0);
+                        ui.label(RichText::new("Hub de juego").font(f_b(22.0)).color(TEXT_MAIN));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(
+                                    "Telemetría en tiempo real, perfil visual del HUD, estudio DualSense/Xbox y aceleración automática.",
+                                )
+                                .font(f_r(12.5))
+                                .color(TEXT_DIM),
+                            )
+                            .wrap(),
                         );
-                    });
-                    ui.add_space(2.0);
-                    ui.label(RichText::new("Hub de juego").font(f_b(22.0)).color(TEXT_MAIN));
-                    ui.label(
-                        RichText::new(
-                            "Telemetría en tiempo real, perfil visual del HUD, estudio DualSense/Xbox y aceleración automática.",
-                        )
-                        .font(f_r(12.5))
-                        .color(TEXT_DIM),
-                    );
-                });
+                    },
+                );
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_btn(ui, "Estudio Mando PS5 / Xbox") {
+                    if primary_btn(ui, "Estudio de Mando →") {
                         self.modal_open = true;
                     }
-                    let hud_state_lbl = if st.game_hud.enabled && st.fps_snap.fg_is_game {
-                        "HUD en partida"
-                    } else if st.game_hud.enabled {
-                        "HUD en espera"
-                    } else {
-                        "HUD apagado"
-                    };
-                    pill_badge(
-                        ui,
-                        hud_state_lbl,
-                        if st.game_hud.enabled { OK_GREEN } else { TEXT_DIM },
-                    );
                 });
             });
 
             ui.add_space(10.0);
             // tarjeta rapida del mando ps5 / xbox con conexion bluetooth/usb y apertura del modal
             inset_box().show(ui, |ui| {
+                let row_avail = ui.available_width();
                 ui.horizontal_wrapped(|ui| {
                     device_icon_box(
                         ui,
@@ -170,34 +168,39 @@ impl GamepadView {
                         if gp.dualsense_connected { OK_GREEN } else { ac },
                     );
                     ui.add_space(4.0);
-                    ui.vertical(|ui| {
-                        let t = if gp.dualsense_connected {
-                            format!(
-                                "DualSense conectado vía {} · {}",
-                                gp.connection_type, gp.emulated_as
-                            )
-                        } else {
-                            String::from("Mando inalámbrico DualSense / Xbox")
-                        };
-                        ui.label(RichText::new(t).font(f_b(13.0)).color(TEXT_MAIN));
-                        let sub = if gp.dualsense_connected {
-                            let bat = gp
-                                .battery_pct
-                                .map(|b| format!("Batería {b}% · "))
-                                .unwrap_or_default();
-                            format!("{bat}Gatillos adaptativos, LEDs y sticks activos")
-                        } else {
-                            String::from(
-                                "Conecta por cable USB o Bluetooth para iluminación, gatillos DualSenseX y emulación XInput/DS4",
-                            )
-                        };
-                        ui.label(RichText::new(sub).font(f_r(11.5)).color(TEXT_DIM));
-                    });
+                    let sub_w = (row_avail - 260.0).max(190.0);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(sub_w, 0.0),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            let t = if gp.dualsense_connected {
+                                format!(
+                                    "DualSense conectado vía {} · {}",
+                                    gp.connection_type, gp.emulated_as
+                                )
+                            } else {
+                                String::from("Mando inalámbrico DualSense / Xbox")
+                            };
+                            ui.label(RichText::new(t).font(f_b(13.0)).color(TEXT_MAIN));
+                            let sub = if gp.dualsense_connected {
+                                let bat = gp
+                                    .battery_pct
+                                    .map(|b| format!("Batería {b}% · "))
+                                    .unwrap_or_default();
+                                format!("{bat}Gatillos adaptativos, LEDs y sticks activos")
+                            } else {
+                                String::from(
+                                    "Conecta por cable USB o Bluetooth para iluminación, gatillos DualSenseX y emulación XInput/DS4",
+                                )
+                            };
+                            ui.add(
+                                egui::Label::new(RichText::new(sub).font(f_r(11.5)).color(TEXT_DIM))
+                                    .wrap(),
+                            );
+                        },
+                    );
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if secondary_btn(ui, "Configurar mando →") {
-                            self.modal_open = true;
-                        }
                         if secondary_btn(ui, "Reconectar") {
                             backend.reconnect_dualsense();
                         }
@@ -220,17 +223,26 @@ impl GamepadView {
         // 2. overlay en juego (.ov-card .ps5-card, index.html lines 1052-1174)
         let mut gcfg = st.game_hud.clone();
         card().show(ui, |ui| {
+            let ov_avail = ui.available_width();
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new("Overlay en juego").font(f_b(17.5)).color(TEXT_MAIN));
-                    ui.label(
-                        RichText::new(
-                            "Tus FPS y la temperatura del equipo en una esquina de la pantalla mientras juegas. Funciona en ventana o pantalla completa sin bordes.",
-                        )
-                        .font(f_r(12.0))
-                        .color(TEXT_DIM),
-                    );
-                });
+                let hdr_w = (ov_avail - 92.0).max(200.0);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(hdr_w, 0.0),
+                    egui::Layout::top_down(egui::Align::LEFT),
+                    |ui| {
+                        ui.label(RichText::new("Overlay en juego").font(f_b(17.5)).color(TEXT_MAIN));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(
+                                    "Tus FPS y la temperatura del equipo en una esquina de la pantalla mientras juegas. Funciona en ventana o pantalla completa sin bordes.",
+                                )
+                                .font(f_r(12.0))
+                                .color(TEXT_DIM),
+                            )
+                            .wrap(),
+                        );
+                    },
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ps5_switch_with_label(ui, &mut gcfg.enabled) {
                         backend.update_game_hud(gcfg.clone());
@@ -241,10 +253,19 @@ impl GamepadView {
             ui.add_space(12.0);
             let avail = ui.available_width();
             let gap = 14.0;
-            let left_w = ((avail - gap) * 0.44).max(290.0);
-            let right_w = (avail - gap - left_w).max(320.0);
+            let ov_stacked = avail < 860.0;
+            let left_w = if ov_stacked {
+                avail
+            } else {
+                ((avail - gap) * 0.42).floor().max(280.0)
+            };
+            let right_w = if ov_stacked {
+                avail
+            } else {
+                (avail - gap - left_w - 4.0).floor().max(320.0)
+            };
 
-            ui.horizontal_top(|ui| {
+            let render_ov_left = |ui: &mut egui::Ui, gcfg: &mut crate::backend::overlays::GameHudConfig| {
                 // izquierda: monitor 16:9 interactivo (.ps5-monitor-frame)
                 ui.allocate_ui_with_layout(
                     Vec2::new(left_w, 0.0),
@@ -282,25 +303,41 @@ impl GamepadView {
                                 egui::StrokeKind::Inside,
                             );
 
-                            let (th_ac, th_bg) =
+                            let (th_ac, _) =
                                 hud_theme_palette(&gcfg.theme, &st.fps_snap.fg_exe, ac);
+                            let alpha_u8 =
+                                ((gcfg.opacity as f32 / 100.0) * 255.0).round().clamp(75.0, 255.0) as u8;
+                            let hud_fill = Color32::from_rgba_unmultiplied(28, 33, 42, alpha_u8);
+                            let hud_stroke = Color32::from_rgba_unmultiplied(64, 74, 92, alpha_u8);
                             let spots = [
-                                ("tl", Pos2::new(mrect.left() + 56.0, mrect.top() + 24.0)),
-                                ("tc", Pos2::new(mrect.center().x, mrect.top() + 24.0)),
-                                ("tr", Pos2::new(mrect.right() - 56.0, mrect.top() + 24.0)),
-                                ("bl", Pos2::new(mrect.left() + 56.0, mrect.bottom() - 24.0)),
-                                ("bc", Pos2::new(mrect.center().x, mrect.bottom() - 24.0)),
-                                ("br", Pos2::new(mrect.right() - 56.0, mrect.bottom() - 24.0)),
+                                ("tl", Pos2::new(mrect.left() + 8.0, mrect.top() + 8.0), egui::Align2::LEFT_TOP),
+                                ("tc", Pos2::new(mrect.center().x, mrect.top() + 8.0), egui::Align2::CENTER_TOP),
+                                ("tr", Pos2::new(mrect.right() - 8.0, mrect.top() + 8.0), egui::Align2::RIGHT_TOP),
+                                ("bl", Pos2::new(mrect.left() + 8.0, mrect.bottom() - 8.0), egui::Align2::LEFT_BOTTOM),
+                                ("bc", Pos2::new(mrect.center().x, mrect.bottom() - 8.0), egui::Align2::CENTER_BOTTOM),
+                                ("br", Pos2::new(mrect.right() - 8.0, mrect.bottom() - 8.0), egui::Align2::RIGHT_BOTTOM),
                             ];
-                            for (ckey, center_pt) in spots {
+                            let rect_for_spot = |anchor: Pos2, align: egui::Align2, sz: Vec2| -> Rect {
+                                let x0 = if align == egui::Align2::LEFT_TOP || align == egui::Align2::LEFT_BOTTOM {
+                                    anchor.x
+                                } else if align == egui::Align2::RIGHT_TOP || align == egui::Align2::RIGHT_BOTTOM {
+                                    anchor.x - sz.x
+                                } else {
+                                    anchor.x - sz.x * 0.5
+                                };
+                                let y0 = if align == egui::Align2::LEFT_TOP || align == egui::Align2::CENTER_TOP || align == egui::Align2::RIGHT_TOP {
+                                    anchor.y
+                                } else {
+                                    anchor.y - sz.y
+                                };
+                                Rect::from_min_size(Pos2::new(x0, y0), sz)
+                            };
+                            for (ckey, anchor_pt, align) in spots {
                                 let active = gcfg.corner == ckey;
-                                let srect = Rect::from_center_size(
-                                    center_pt,
-                                    if active {
-                                        Vec2::new(98.0, 28.0)
-                                    } else {
-                                        Vec2::new(72.0, 24.0)
-                                    },
+                                let srect = rect_for_spot(
+                                    anchor_pt,
+                                    align,
+                                    if active { Vec2::new(142.0, 22.0) } else { Vec2::new(40.0, 14.0) },
                                 );
                                 let resp = ui.interact(
                                     srect,
@@ -311,38 +348,84 @@ impl GamepadView {
                                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                                 }
                                 if active {
-                                    p.rect_filled(srect, 8.0, th_bg);
+                                    let rad = if gcfg.style == "compact" { 4.0 } else { 6.0 };
+                                    p.rect_filled(srect, rad, hud_fill);
                                     p.rect_stroke(
                                         srect,
-                                        8.0,
-                                        Stroke::new(1.5_f32, th_ac),
+                                        rad,
+                                        Stroke::new(1.0_f32, hud_stroke),
                                         egui::StrokeKind::Inside,
                                     );
                                     let fps_v = st.fps_snap.fps.unwrap_or(144);
-                                    let ct_v = st.hw.cpu_temp.unwrap_or(56.0);
+                                    let ct_v = st.hw.cpu_temp.unwrap_or(62.0);
+                                    let gt_v = st.hw.gpu_temp.unwrap_or(58.0);
                                     p.text(
                                         srect.center(),
                                         egui::Align2::CENTER_CENTER,
-                                        format!("{fps_v} FPS · {ct_v:.0}°"),
-                                        f_mb(10.0),
+                                        format!("{fps_v} FPS  ·  {ct_v:.0}°  ·  {gt_v:.0}°"),
+                                        f_mb(9.5),
                                         Color32::WHITE,
                                     );
                                 } else {
                                     p.rect_filled(
                                         srect,
-                                        7.0,
-                                        if resp.hovered() { SURFACE_2 } else { BG_INSET },
+                                        4.0,
+                                        if resp.hovered() {
+                                            Color32::from_rgba_unmultiplied(th_ac.r(), th_ac.g(), th_ac.b(), 36)
+                                        } else {
+                                            Color32::from_rgba_unmultiplied(255, 255, 255, 8)
+                                        },
                                     );
                                     p.rect_stroke(
                                         srect,
-                                        7.0,
-                                        Stroke::new(1.0_f32, BORDER_HI),
+                                        4.0,
+                                        Stroke::new(
+                                            1.0_f32,
+                                            if resp.hovered() { th_ac } else { BORDER_LINE },
+                                        ),
                                         egui::StrokeKind::Inside,
                                     );
                                 }
                                 if resp.clicked() && !active {
                                     gcfg.corner = ckey.to_string();
                                     backend.update_game_hud(gcfg.clone());
+                                }
+                            }
+                            if st.spotify_hud.enabled {
+                                let sp_alpha = ((st.spotify_hud.opacity as f32 / 100.0) * 255.0)
+                                    .round()
+                                    .clamp(75.0, 255.0) as u8;
+                                if let Some((_, anchor_pt, align)) =
+                                    spots.iter().find(|(k, _, _)| *k == st.spotify_hud.corner)
+                                {
+                                    let mut sp_r = rect_for_spot(*anchor_pt, *align, Vec2::new(112.0, 18.0));
+                                    if st.spotify_hud.corner == gcfg.corner {
+                                        let dy = if st.spotify_hud.corner.starts_with('t') { 26.0 } else { -26.0 };
+                                        sp_r = sp_r.translate(Vec2::new(0.0, dy));
+                                    }
+                                    p.rect_filled(
+                                        sp_r,
+                                        5.0,
+                                        Color32::from_rgba_unmultiplied(28, 33, 42, sp_alpha),
+                                    );
+                                    p.rect_stroke(
+                                        sp_r,
+                                        5.0,
+                                        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(52, 60, 74, sp_alpha)),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    p.circle_filled(
+                                        Pos2::new(sp_r.left() + 10.0, sp_r.center().y),
+                                        3.2,
+                                        Color32::from_rgb(29, 185, 84),
+                                    );
+                                    p.text(
+                                        Pos2::new(sp_r.left() + 18.0, sp_r.center().y),
+                                        egui::Align2::LEFT_CENTER,
+                                        "Spotify HUD",
+                                        f_r(8.5),
+                                        TEXT_DIM,
+                                    );
                                 }
                             }
 
@@ -385,9 +468,9 @@ impl GamepadView {
                         });
                     },
                 );
+            };
 
-                ui.add_space(gap);
-
+            let render_ov_right = |ui: &mut egui::Ui, gcfg: &mut crate::backend::overlays::GameHudConfig| {
                 // derecha: .ov-options (8 chips de datos, posicion + atajo, 8 temas, estilo + tamano + opacidad)
                 ui.allocate_ui_with_layout(
                     Vec2::new(right_w, 0.0),
@@ -468,7 +551,7 @@ impl GamepadView {
                             ui.horizontal_wrapped(|ui| {
                                 for (tkey, tlbl, sw_col) in HUD_THEMES {
                                     let active = gcfg.theme == tkey;
-                                    let desired = Vec2::new(124.0, 31.0);
+                                    let desired = Vec2::new(112.0, 28.0);
                                     let (rect, resp) =
                                         ui.allocate_exact_size(desired, Sense::click());
                                     if resp.hovered() {
@@ -477,28 +560,40 @@ impl GamepadView {
                                     let p = ui.painter();
                                     p.rect_filled(
                                         rect,
-                                        CornerRadius::same(10),
-                                        if active { Color32::WHITE } else { SURFACE_2 },
+                                        CornerRadius::same(8),
+                                        if active {
+                                            Color32::from_rgba_unmultiplied(
+                                                sw_col.r(),
+                                                sw_col.g(),
+                                                sw_col.b(),
+                                                30,
+                                            )
+                                        } else if resp.hovered() {
+                                            SURFACE_3
+                                        } else {
+                                            SURFACE_2
+                                        },
                                     );
-                                    if !active {
-                                        p.rect_stroke(
-                                            rect,
-                                            CornerRadius::same(10),
-                                            Stroke::new(1.0_f32, BORDER_LINE),
-                                            egui::StrokeKind::Inside,
-                                        );
-                                    }
+                                    p.rect_stroke(
+                                        rect,
+                                        CornerRadius::same(8),
+                                        Stroke::new(
+                                            if active { 1.4_f32 } else { 1.0_f32 },
+                                            if active { sw_col } else { BORDER_LINE },
+                                        ),
+                                        egui::StrokeKind::Inside,
+                                    );
                                     p.circle_filled(
-                                        Pos2::new(rect.left() + 13.0, rect.center().y),
-                                        4.8,
+                                        Pos2::new(rect.left() + 12.0, rect.center().y),
+                                        4.2,
                                         sw_col,
                                     );
                                     p.text(
-                                        Pos2::new(rect.left() + 24.0, rect.center().y),
+                                        Pos2::new(rect.left() + 22.0, rect.center().y),
                                         egui::Align2::LEFT_CENTER,
                                         tlbl,
-                                        if active { f_b(11.5) } else { f_sb(11.5) },
-                                        if active { BG_CANVAS } else { TEXT_MAIN },
+                                        if active { f_b(11.0) } else { f_sb(11.0) },
+                                        TEXT_MAIN,
                                     );
                                     if resp.clicked() && !active {
                                         gcfg.theme = tkey.to_string();
@@ -512,12 +607,73 @@ impl GamepadView {
 
                         // 4. trio: estilo | tamano | opacidad del fondo
                         inset_box().show(ui, |ui| {
-                            ui.columns(3, |tcols| {
-                                tcols[0].label(
-                                    RichText::new("Estilo").font(f_sb(11.5)).color(TEXT_DIM),
-                                );
-                                tcols[0].add_space(4.0);
-                                tcols[0].horizontal_wrapped(|ui| {
+                            if right_w >= 480.0 {
+                                ui.columns(3, |tcols| {
+                                    tcols[0].label(
+                                        RichText::new("Estilo").font(f_sb(11.5)).color(TEXT_DIM),
+                                    );
+                                    tcols[0].add_space(4.0);
+                                    tcols[0].horizontal_wrapped(|ui| {
+                                        for (sk, sl) in [
+                                            ("integrated", "Integrado"),
+                                            ("compact", "Barra"),
+                                            ("detailed", "Tarjetas"),
+                                        ] {
+                                            let act = gcfg.style == sk;
+                                            if pill_choice_btn(ui, sl, act, 0.0) && !act {
+                                                gcfg.style = sk.to_string();
+                                                backend.update_game_hud(gcfg.clone());
+                                            }
+                                        }
+                                    });
+
+                                    tcols[1].label(
+                                        RichText::new("Tamaño").font(f_sb(11.5)).color(TEXT_DIM),
+                                    );
+                                    tcols[1].add_space(4.0);
+                                    tcols[1].horizontal_wrapped(|ui| {
+                                        for (zk, zl) in
+                                            [("s", "Chico"), ("m", "Mediano"), ("l", "Grande")]
+                                        {
+                                            let act = gcfg.size == zk;
+                                            if pill_choice_btn(ui, zl, act, 0.0) && !act {
+                                                gcfg.size = zk.to_string();
+                                                backend.update_game_hud(gcfg.clone());
+                                            }
+                                        }
+                                    });
+
+                                    tcols[2].horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new("Opacidad")
+                                                .font(f_sb(11.5))
+                                                .color(TEXT_DIM),
+                                        );
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    RichText::new(format!("{}%", gcfg.opacity))
+                                                        .font(f_b(12.0))
+                                                        .color(ac),
+                                                );
+                                            },
+                                        );
+                                    });
+                                    let (ch, cm) = vortex_slider_i32(
+                                        &mut tcols[2],
+                                        &mut gcfg.opacity,
+                                        30..=100,
+                                        ac,
+                                    );
+                                    if ch || cm {
+                                        backend.update_game_hud(gcfg.clone());
+                                    }
+                                });
+                            } else {
+                                ui.label(RichText::new("Estilo").font(f_sb(11.5)).color(TEXT_DIM));
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
                                     for (sk, sl) in [
                                         ("integrated", "Integrado"),
                                         ("compact", "Barra"),
@@ -530,12 +686,10 @@ impl GamepadView {
                                         }
                                     }
                                 });
-
-                                tcols[1].label(
-                                    RichText::new("Tamaño").font(f_sb(11.5)).color(TEXT_DIM),
-                                );
-                                tcols[1].add_space(4.0);
-                                tcols[1].horizontal_wrapped(|ui| {
+                                ui.add_space(8.0);
+                                ui.label(RichText::new("Tamaño").font(f_sb(11.5)).color(TEXT_DIM));
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
                                     for (zk, zl) in
                                         [("s", "Chico"), ("m", "Mediano"), ("l", "Grande")]
                                     {
@@ -546,12 +700,10 @@ impl GamepadView {
                                         }
                                     }
                                 });
-
-                                tcols[2].horizontal(|ui| {
+                                ui.add_space(8.0);
+                                ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new("Opacidad")
-                                            .font(f_sb(11.5))
-                                            .color(TEXT_DIM),
+                                        RichText::new("Opacidad").font(f_sb(11.5)).color(TEXT_DIM),
                                     );
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -565,15 +717,28 @@ impl GamepadView {
                                     );
                                 });
                                 let (ch, cm) =
-                                    vortex_slider_i32(&mut tcols[2], &mut gcfg.opacity, 30..=100, ac);
+                                    vortex_slider_i32(ui, &mut gcfg.opacity, 30..=100, ac);
                                 if ch || cm {
                                     backend.update_game_hud(gcfg.clone());
                                 }
-                            });
+                            }
                         });
                     },
                 );
-            });
+            };
+
+            if ov_stacked {
+                render_ov_left(ui, &mut gcfg);
+                ui.add_space(gap);
+                render_ov_right(ui, &mut gcfg);
+            } else {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    render_ov_left(ui, &mut gcfg);
+                    ui.add_space(gap);
+                    render_ov_right(ui, &mut gcfg);
+                });
+            }
         });
 
         ui.add_space(12.0);
@@ -581,17 +746,26 @@ impl GamepadView {
         // 3. hud flotante de spotify (#spotify-overlay-card de index.html lines 1177-1231)
         let mut scfg = st.spotify_hud.clone();
         card().show(ui, |ui| {
+            let sp_avail = ui.available_width();
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new("HUD de Spotify").font(f_b(17.5)).color(TEXT_MAIN));
-                    ui.label(
-                        RichText::new(
-                            "Mini reproductor flotante siempre encima para cambiar canciones y ajustar el volumen de Spotify jugando o en el escritorio.",
-                        )
-                        .font(f_r(12.0))
-                        .color(TEXT_DIM),
-                    );
-                });
+                let hdr_w = (sp_avail - 92.0).max(200.0);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(hdr_w, 0.0),
+                    egui::Layout::top_down(egui::Align::LEFT),
+                    |ui| {
+                        ui.label(RichText::new("HUD de Spotify").font(f_b(17.5)).color(TEXT_MAIN));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(
+                                    "Mini reproductor flotante siempre encima para cambiar canciones y ajustar el volumen de Spotify jugando o en el escritorio.",
+                                )
+                                .font(f_r(12.0))
+                                .color(TEXT_DIM),
+                            )
+                            .wrap(),
+                        );
+                    },
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ps5_switch_with_label(ui, &mut scfg.enabled) {
                         backend.update_spotify_hud(scfg.clone());
@@ -600,8 +774,8 @@ impl GamepadView {
             });
 
             ui.add_space(10.0);
-            ui.columns(2, |cols| {
-                inset_box().show(&mut cols[0], |ui| {
+            let render_sp_left = |ui: &mut egui::Ui, scfg: &mut crate::backend::overlays::SpotifyHudConfig| {
+                inset_box().show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new("Transparencia")
@@ -646,8 +820,9 @@ impl GamepadView {
                         ui.add_space(3.0);
                     }
                 });
-
-                inset_box().show(&mut cols[1], |ui| {
+            };
+            let render_sp_right = |ui: &mut egui::Ui, scfg: &mut crate::backend::overlays::SpotifyHudConfig| {
+                inset_box().show(ui, |ui| {
                     ui.label(
                         RichText::new("Posición en pantalla")
                             .font(f_sb(12.0))
@@ -672,43 +847,84 @@ impl GamepadView {
                     } else {
                         format!("{} — {}", st.spotify_track.title, st.spotify_track.artist)
                     };
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(now_lbl).font(f_b(12.5)).color(TEXT_MAIN),
-                        )
-                        .truncate(),
-                    );
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        if secondary_btn(ui, "⏮") {
-                            backend.spotify_action("prev");
-                        }
-                        if primary_btn(
-                            ui,
-                            if st.spotify_track.playing { "⏸" } else { "▶" },
-                        ) {
-                            backend.spotify_action("play");
-                        }
-                        if secondary_btn(ui, "⏭") {
-                            backend.spotify_action("next");
-                        }
-                        if secondary_btn(ui, "Vol −") {
-                            backend.spotify_action("voldown");
-                        }
-                        let vol_lbl = if st.spotify_track.muted {
-                            String::from("MUTE")
-                        } else {
-                            format!("{}%", st.spotify_track.volume_pct)
-                        };
-                        if secondary_btn(ui, &vol_lbl) {
-                            backend.spotify_action("volmute");
-                        }
-                        if secondary_btn(ui, "Vol +") {
-                            backend.spotify_action("volup");
-                        }
-                    });
+                    // mini capsula interactiva acorde al hud real de spotify
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(28, 33, 42))
+                        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(52, 60, 74)))
+                        .corner_radius(CornerRadius::same(9))
+                        .inner_margin(Margin::symmetric(10, 6))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                let (dr, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
+                                ui.painter().circle_filled(
+                                    dr.center(),
+                                    3.4,
+                                    if st.spotify_track.playing {
+                                        Color32::from_rgb(29, 185, 84)
+                                    } else {
+                                        TEXT_DIM
+                                    },
+                                );
+                                let lbl_w = (ui.available_width() - 210.0).max(50.0);
+                                ui.allocate_ui_with_layout(
+                                    Vec2::new(lbl_w, 22.0),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(now_lbl)
+                                                    .font(f_sb(12.0))
+                                                    .color(TEXT_MAIN),
+                                            )
+                                            .truncate(),
+                                        );
+                                    },
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if secondary_btn(ui, "+") {
+                                            backend.spotify_action("volup");
+                                        }
+                                        let vol_lbl = if st.spotify_track.muted {
+                                            String::from("MUTE")
+                                        } else {
+                                            format!("{}%", st.spotify_track.volume_pct)
+                                        };
+                                        if secondary_btn(ui, &vol_lbl) {
+                                            backend.spotify_action("volmute");
+                                        }
+                                        if secondary_btn(ui, "−") {
+                                            backend.spotify_action("voldown");
+                                        }
+                                        if secondary_btn(ui, "⏭") {
+                                            backend.spotify_action("next");
+                                        }
+                                        if primary_btn(
+                                            ui,
+                                            if st.spotify_track.playing { "⏸" } else { "▶" },
+                                        ) {
+                                            backend.spotify_action("play");
+                                        }
+                                        if secondary_btn(ui, "⏮") {
+                                            backend.spotify_action("prev");
+                                        }
+                                    },
+                                );
+                            });
+                        });
                 });
-            });
+            };
+            if sp_avail < 800.0 {
+                render_sp_left(ui, &mut scfg);
+                ui.add_space(10.0);
+                render_sp_right(ui, &mut scfg);
+            } else {
+                ui.columns(2, |cols| {
+                    render_sp_left(&mut cols[0], &mut scfg);
+                    render_sp_right(&mut cols[1], &mut scfg);
+                });
+            }
         });
 
         ui.add_space(12.0);

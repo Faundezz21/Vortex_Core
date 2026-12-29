@@ -32,7 +32,9 @@ pub struct LeftoverItem {
 #[derive(Debug, Clone)]
 pub struct UwpApp {
     pub name: String,
+    pub display_name: String,
     pub full_name: String,
+    pub icon_path: Option<String>,
 }
 
 const PROTECTED_DIRS: &[&str] = &[
@@ -618,10 +620,87 @@ pub fn clean_selected_leftovers(ids: &HashSet<String>) -> (usize, usize) {
     (ok_count, fail_count)
 }
 
+fn clean_uwp_display_name(raw_name: &str) -> String {
+    let short = raw_name
+        .strip_prefix("Microsoft.")
+        .or_else(|| raw_name.split('.').nth(1))
+        .unwrap_or(raw_name);
+    let mut out = String::new();
+    let mut prev_lower = false;
+    for ch in short.chars() {
+        if ch == '.' || ch == '_' {
+            out.push(' ');
+            prev_lower = false;
+            continue;
+        }
+        if ch.is_uppercase() && prev_lower {
+            out.push(' ');
+        }
+        out.push(ch);
+        prev_lower = ch.is_lowercase();
+    }
+    let trimmed = out.trim();
+    if trimmed.is_empty() {
+        raw_name.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn find_uwp_icon_in_dir(install_dir: &str) -> Option<String> {
+    let root = Path::new(install_dir);
+    if !root.is_dir() {
+        return None;
+    }
+    let assets = root.join("Assets");
+    let search_dir = if assets.is_dir() { assets } else { root.to_path_buf() };
+    let Ok(entries) = fs::read_dir(&search_dir) else {
+        return None;
+    };
+    let mut best: Option<(i32, PathBuf)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        if !ext.eq_ignore_ascii_case("png") {
+            continue;
+        }
+        let fname = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        if fname.contains("contrast-black") || fname.contains("contrast-white") || fname.contains("splash") {
+            continue;
+        }
+        let mut score = 0;
+        if fname.contains("44x44") || fname.contains("applist") {
+            score += 40;
+        } else if fname.contains("logo") || fname.contains("icon") {
+            score += 25;
+        } else if fname.contains("150x150") {
+            score += 15;
+        }
+        if fname.contains("targetsize-48") || fname.contains("scale-200") {
+            score += 15;
+        } else if fname.contains("scale-100") || fname.contains("targetsize-32") {
+            score += 10;
+        }
+        if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+            best = Some((score, path));
+        }
+    }
+    best.map(|(_, p)| p.to_string_lossy().to_string())
+}
+
 pub fn scan_uwp_bloat() -> Vec<UwpApp> {
     let protected = ["edge", "webview", "store", "calculator", "terminal", "photos", "nvidia", "realtek", "omen"];
     let ps = "$ErrorActionPreference='SilentlyContinue'; \
-              Get-AppxPackage | Where-Object { -not $_.NonRemovable -and $_.SignatureKind -ne 'System' } | ForEach-Object { \"$($_.Name)|$($_.PackageFullName)\" }";
+              Get-AppxPackage | Where-Object { -not $_.NonRemovable -and $_.SignatureKind -ne 'System' } | ForEach-Object { \"$($_.Name)|$($_.PackageFullName)|$($_.InstallLocation)\" }";
     let mut apps = Vec::new();
     if let Ok(out) = Command::new("powershell")
         .args(["-NoProfile", "-Command", ps])
@@ -629,19 +708,30 @@ pub fn scan_uwp_bloat() -> Vec<UwpApp> {
         .output()
     {
         for line in String::from_utf8_lossy(&out.stdout).lines() {
-            if let Some((name, full)) = line.trim().split_once('|') {
+            let parts: Vec<&str> = line.trim().splitn(3, '|').collect();
+            if parts.len() >= 2 {
+                let name = parts[0];
+                let full = parts[1];
+                let loc = parts.get(2).copied().unwrap_or("");
                 let low = name.to_lowercase();
                 if protected.iter().any(|p| low.contains(p)) {
                     continue;
                 }
+                let icon_path = if !loc.is_empty() {
+                    find_uwp_icon_in_dir(loc)
+                } else {
+                    None
+                };
                 apps.push(UwpApp {
                     name: name.to_string(),
+                    display_name: clean_uwp_display_name(name),
                     full_name: full.to_string(),
+                    icon_path,
                 });
             }
         }
     }
-    apps.sort_by(|a, b| a.name.cmp(&b.name));
+    apps.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
     apps
 }
 

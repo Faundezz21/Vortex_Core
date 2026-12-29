@@ -817,7 +817,9 @@ mod tests {
                 d.apps.len()
             );
         }
-        if let Some(def) = devs.iter().find(|d| d.is_default) {
+        if std::env::var_os("CI").is_none()
+            && let Some(def) = devs.iter().find(|d| d.is_default)
+        {
             assert!(
                 set_default_audio_output_com(&def.id),
                 "IPolicyConfig::SetDefaultEndpoint fallo en Windows 11"

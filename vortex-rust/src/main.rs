@@ -504,7 +504,7 @@ impl eframe::App for VortexNativeApp {
                     ui.add_space(8.0);
 
                     // boton .header-btn (Liberar RAM) a la izquierda de .header-status como en index.html line 180
-                    let ram_lbl = format!("Liberar RAM ({:.0}%)", st.hw.ram_pct);
+                    let ram_lbl = format!("RAM {:.0}% · Liberar", st.hw.ram_pct);
                     let (ram_rect, ram_resp) =
                         ui.allocate_exact_size(Vec2::new(152.0, 34.0), Sense::click());
                     if ram_resp.hovered() {

@@ -1,5 +1,5 @@
 // pestana inicio: replica 1:1 de tab-overview en vortex-hub/index.html y style.css
-use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use crate::backend::{EngineState, VortexBackend};
 use crate::theme::{
     accent, accent_bg, blend_dark, card, f_b, f_mb, f_r, f_sb, inset_box, temp_color, ACCENT_BLUE,
@@ -54,22 +54,29 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
     let ac = accent();
     let avail = ui.available_width();
     let gap = 12.0;
-    // bento-hero ocupa 8/12 columnas y bento-devices ocupa 4/12 columnas (style.css lines 513 & 625)
-    let left_w = ((avail - gap) * 0.665).max(480.0);
-    let right_w = (avail - gap - left_w).max(250.0);
+    let stacked = avail < 920.0;
+    let left_w = if stacked {
+        avail
+    } else {
+        ((avail - gap) * 0.64).floor().max(480.0)
+    };
+    let right_w = if stacked {
+        avail
+    } else {
+        (avail - gap - left_w - 4.0).floor().max(260.0)
+    };
 
-    // fila 1: bento-hero (8 col) + bento-devices (4 col)
-    ui.horizontal_top(|ui| {
+    let render_hero = |ui: &mut egui::Ui, nav: &mut DashNav| {
         ui.allocate_ui_with_layout(
             Vec2::new(left_w, 0.0),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                card().tone(Tone::Hero).min_height(264.0).show(ui, |ui| {
+                card().tone(Tone::Hero).min_height(282.0).show(ui, |ui| {
                     // banda superior de 3 columnas sin solapamiento: info | laptop 152px con logo Vortex | temperatura derecha
                     let avail_hero = ui.available_width();
                     let laptop_w = 152.0;
-                    let temp_w = 116.0;
-                    let col_gap = 12.0;
+                    let temp_w = 118.0;
+                    let col_gap = 14.0;
                     let info_w = (avail_hero - laptop_w - temp_w - col_gap * 2.0).max(175.0);
 
                     ui.horizontal_top(|ui| {
@@ -151,10 +158,15 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                             Vec2::new(temp_w, 96.0),
                             egui::Layout::top_down(egui::Align::RIGHT),
                             |ui| {
-                                ui.label(
-                                    RichText::new("TEMPERATURA CPU")
-                                        .font(f_b(10.0))
-                                        .color(TEXT_FAINT),
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::TOP),
+                                    |ui| {
+                                        ui.label(
+                                            RichText::new("TEMPERATURA CPU")
+                                                .font(f_b(10.0))
+                                                .color(TEXT_FAINT),
+                                        );
+                                    },
                                 );
                                 let tcol = temp_color(hw.cpu_temp);
                                 ui.with_layout(
@@ -166,7 +178,7 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                                             .unwrap_or_else(|| format!("{:.0}", hw.cpu_usage));
                                         let unit_s = if hw.cpu_temp.is_some() { "°C" } else { "%" };
                                         ui.label(
-                                            RichText::new(unit_s).font(f_sb(18.0)).color(tcol),
+                                            RichText::new(unit_s).font(f_sb(16.0)).color(TEXT_DIM),
                                         );
                                         ui.add_space(1.0);
                                         ui.label(RichText::new(num_s).font(f_b(46.0)).color(tcol));
@@ -186,10 +198,16 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                     ui.add_space(8.0);
 
                     ui.horizontal(|ui| {
-                        card_label(ui, "MODO DE ENERGÍA");
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(160.0, 26.0),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                card_label(ui, "MODO DE ENERGÍA");
+                            },
+                        );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if secondary_btn(ui, "Modo manual →") {
-                                nav = DashNav::Performance;
+                                *nav = DashNav::Performance;
                             }
                         });
                     });
@@ -252,7 +270,7 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                             );
                             if resp.clicked() {
                                 if *pid == "MANUAL" {
-                                    nav = DashNav::Performance;
+                                    *nav = DashNav::Performance;
                                 } else {
                                     backend.set_profile(pid);
                                 }
@@ -262,43 +280,32 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                 });
             },
         );
+    };
 
-        ui.add_space(gap);
-
-        // columna derecha: bento-devices (perifericos ps5 + apertura directa del modal #gamepad-studio-modal)
+    let render_periph = |ui: &mut egui::Ui, nav: &mut DashNav| {
         ui.allocate_ui_with_layout(
             Vec2::new(right_w, 0.0),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                card().tone(Tone::Violet).min_height(264.0).show(ui, |ui| {
+                card().tone(Tone::Violet).min_height(282.0).show(ui, |ui| {
                     let dev_count = 1
                         + usize::from(st.gamepad.dualsense_connected)
                         + hw.usb_peripherals.len();
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Periféricos").font(f_b(14.0)).color(TEXT_DIM));
-                        egui::Frame::new()
-                            .fill(SURFACE_2)
-                            .stroke(Stroke::new(1.0_f32, BORDER_LINE))
-                            .corner_radius(CornerRadius::same(99))
-                            .inner_margin(Margin::symmetric(8, 2))
-                            .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new(dev_count.to_string())
-                                        .font(f_mb(11.0))
-                                        .color(TEXT_DIM),
-                                );
-                            });
+                        ui.add_space(6.0);
+                        pill_badge(ui, &dev_count.to_string(), TEXT_DIM);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if secondary_btn(ui, "Audio →") {
-                                nav = DashNav::Audio;
+                                *nav = DashNav::Audio;
                             }
                         });
                     });
-                    ui.add_space(8.0);
+                    ui.add_space(6.0);
 
                     egui::ScrollArea::vertical()
                         .id_salt("periph_scroll")
-                        .max_height(224.0)
+                        .max_height(240.0)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             // 1. bateria del equipo
@@ -325,7 +332,7 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                                 hw.battery_pct,
                                 false,
                             );
-                            ui.add_space(7.0);
+                            ui.add_space(5.0);
 
                             // 2. mando sony dualsense (clic abre #gamepad-studio-modal igual que index.html)
                             let ds_sub = if st.gamepad.dualsense_connected {
@@ -345,9 +352,9 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                                 st.gamepad.battery_pct,
                                 true,
                             ) {
-                                nav = DashNav::OpenGamepadModal;
+                                *nav = DashNav::OpenGamepadModal;
                             }
-                            ui.add_space(7.0);
+                            ui.add_space(5.0);
 
                             // 3. auriculares bluetooth / mouse / teclado usb detectados en vivo
                             if hw.usb_peripherals.is_empty() {
@@ -368,7 +375,7 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                                     None,
                                     true,
                                 ) {
-                                    nav = DashNav::Audio;
+                                    *nav = DashNav::Audio;
                                 }
                             } else {
                                 for pdev in &hw.usb_peripherals {
@@ -389,19 +396,32 @@ pub fn render_dashboard(ui: &mut egui::Ui, backend: &VortexBackend, st: &EngineS
                                     );
                                     if clicked {
                                         if pdev.kind == "gamepad" {
-                                            nav = DashNav::OpenGamepadModal;
+                                            *nav = DashNav::OpenGamepadModal;
                                         } else if pdev.kind == "headphone" {
-                                            nav = DashNav::Audio;
+                                            *nav = DashNav::Audio;
                                         }
                                     }
-                                    ui.add_space(7.0);
+                                    ui.add_space(5.0);
                                 }
                             }
                         });
                 });
             },
         );
-    });
+    };
+
+    if stacked {
+        render_hero(ui, &mut nav);
+        ui.add_space(gap);
+        render_periph(ui, &mut nav);
+    } else {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            render_hero(ui, &mut nav);
+            ui.add_space(gap);
+            render_periph(ui, &mut nav);
+        });
+    }
 
     ui.add_space(12.0);
 
@@ -944,7 +964,7 @@ fn dev_card_row(
     bat_pct: Option<u8>,
     clickable: bool,
 ) -> bool {
-    let desired = Vec2::new(ui.available_width(), 56.0);
+    let desired = Vec2::new(ui.available_width(), 50.0);
     let sense = if clickable { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(desired, sense);
     if clickable && resp.hovered() {
@@ -974,16 +994,17 @@ fn dev_card_row(
 
     let mut row_ui = ui.new_child(
         egui::UiBuilder::new()
-            .max_rect(rect.shrink2(Vec2::new(12.0, 9.0)))
+            .max_rect(rect.shrink2(Vec2::new(10.0, 5.0)))
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     device_icon_box(&mut row_ui, glyph, ic_col);
     row_ui.add_space(4.0);
-    let max_txt_w = (row_ui.available_width() - if bat_pct.is_some() { 54.0 } else { 8.0 }).max(80.0);
+    let max_txt_w = (row_ui.available_width() - if bat_pct.is_some() { 52.0 } else { 8.0 }).max(80.0);
     row_ui.allocate_ui_with_layout(
-        Vec2::new(max_txt_w, 36.0),
+        Vec2::new(max_txt_w, 38.0),
         egui::Layout::top_down(egui::Align::LEFT),
         |ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
             ui.add(
                 egui::Label::new(RichText::new(name).font(f_b(12.5)).color(TEXT_MAIN)).truncate(),
             );
@@ -994,29 +1015,31 @@ fn dev_card_row(
     );
 
     if let Some(bp) = bat_pct {
-        row_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let bcol = if bp <= 15 {
-                ERR_RED
-            } else if bp <= 30 {
-                WARN_AMBER
-            } else {
-                OK_GREEN
-            };
-            ui.vertical(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    ui.label(RichText::new(format!("{bp}%")).font(f_b(11.0)).color(bcol));
-                });
-                let (br, _) = ui.allocate_exact_size(Vec2::new(34.0, 4.0), Sense::hover());
-                ui.painter()
-                    .rect_filled(br, 2.0, Color32::from_rgb(20, 29, 46));
-                let fw = (34.0 * (bp as f32 / 100.0).clamp(0.0, 1.0)).max(2.0);
-                ui.painter().rect_filled(
-                    Rect::from_min_size(br.min, Vec2::new(fw, 4.0)),
-                    2.0,
-                    bcol,
-                );
-            });
-        });
+        let p = ui.painter();
+        let bcol = if bp <= 15 {
+            ERR_RED
+        } else if bp <= 30 {
+            WARN_AMBER
+        } else {
+            OK_GREEN
+        };
+        let rx = rect.right() - 12.0;
+        let cy = rect.center().y;
+        p.text(
+            Pos2::new(rx, cy - 6.0),
+            egui::Align2::RIGHT_CENTER,
+            format!("{bp}%"),
+            f_b(11.5),
+            bcol,
+        );
+        let bar_r = Rect::from_min_size(Pos2::new(rx - 36.0, cy + 4.0), Vec2::new(36.0, 4.0));
+        p.rect_filled(bar_r, 2.0, Color32::from_rgb(20, 29, 46));
+        let fw = (36.0 * (bp as f32 / 100.0).clamp(0.0, 1.0)).max(2.0);
+        p.rect_filled(
+            Rect::from_min_size(bar_r.min, Vec2::new(fw, 4.0)),
+            2.0,
+            bcol,
+        );
     }
 
     clickable && resp.clicked()

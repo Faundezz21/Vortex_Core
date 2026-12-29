@@ -1,8 +1,15 @@
 // pestana limpieza de windows: replica 1:1 de tab-debloat en index.html (4 paneles con cuadriculas 2-col y marcar recomendadas)
-use eframe::egui::{self, RichText};
-use std::collections::HashSet;
+use eframe::egui::{
+    self, Color32, ColorImage, CornerRadius, RichText, Sense, Stroke, TextureHandle, TextureOptions,
+    Vec2,
+};
+use std::collections::{HashMap, HashSet};
+use crate::backend::cleanup::UwpApp;
 use crate::backend::{EngineState, VortexBackend};
-use crate::theme::{accent, card, f_b, f_mb, f_r, f_sb, inset_box, OK_GREEN, TEXT_DIM, TEXT_MAIN, WARN_AMBER};
+use crate::theme::{
+    accent, blend_dark, card, f_b, f_mb, f_r, f_sb, inset_box, BG_INSET, BORDER_LINE, ERR_RED,
+    OK_GREEN, SURFACE_2, SURFACE_3, TEXT_DIM, TEXT_FAINT, TEXT_MAIN, WARN_AMBER,
+};
 use crate::widgets::{danger_btn, pill_badge, pill_switch, primary_btn, secondary_btn};
 
 #[derive(Default)]
@@ -13,6 +20,39 @@ pub struct CleanupView {
     pub leftover_synced: bool,
     pub uwp_sel: HashSet<String>,
     pub uwp_requested: bool,
+    pub uwp_icons: HashMap<String, Option<TextureHandle>>,
+}
+
+fn is_recommended_bloat(name: &str) -> bool {
+    let low = name.to_lowercase();
+    low.contains("bing")
+        || low.contains("solitaire")
+        || low.contains("clipchamp")
+        || low.contains("feedback")
+        || low.contains("gethelp")
+        || low.contains("getstarted")
+        || low.contains("yourphone")
+        || low.contains("people")
+        || low.contains("zune")
+}
+
+fn load_uwp_icon_tex(
+    ctx: &egui::Context,
+    cache: &mut HashMap<String, Option<TextureHandle>>,
+    app: &UwpApp,
+) -> Option<TextureHandle> {
+    if let Some(cached) = cache.get(&app.full_name) {
+        return cached.clone();
+    }
+    let tex = app.icon_path.as_ref().and_then(|path| {
+        let bytes = std::fs::read(path).ok()?;
+        let img = image::load_from_memory(&bytes).ok()?.to_rgba8();
+        let sz = [img.width() as usize, img.height() as usize];
+        let ci = ColorImage::from_rgba_unmultiplied(sz, img.as_raw());
+        Some(ctx.load_texture(format!("uwp_ic_{}", app.full_name), ci, TextureOptions::LINEAR))
+    });
+    cache.insert(app.full_name.clone(), tex.clone());
+    tex
 }
 
 impl CleanupView {
@@ -300,22 +340,13 @@ impl CleanupView {
                     }
                     if primary_btn(ui, "Marcar recomendadas") {
                         for app in &st.uwp_apps {
-                            let low = app.name.to_lowercase();
-                            if low.contains("bing")
-                                || low.contains("solitaire")
-                                || low.contains("clipchamp")
-                                || low.contains("feedback")
-                                || low.contains("gethelp")
-                                || low.contains("getstarted")
-                                || low.contains("yourphone")
-                                || low.contains("people")
-                                || low.contains("zune")
-                            {
+                            if is_recommended_bloat(&app.name) {
                                 self.uwp_sel.insert(app.full_name.clone());
                             }
                         }
                     }
                     if secondary_btn(ui, "Volver a buscar") {
+                        self.uwp_icons.clear();
                         backend.load_uwp_apps();
                     }
                     pill_badge(ui, &format!("{} paquetes", st.uwp_apps.len()), ac);
@@ -323,31 +354,130 @@ impl CleanupView {
             });
 
             ui.add_space(10.0);
-            let apps: Vec<_> = st.uwp_apps.iter().take(30).collect();
-            for pair in apps.chunks(2) {
-                ui.columns(2, |cols| {
-                    for (ci, app) in pair.iter().enumerate() {
-                        inset_box().show(&mut cols[ci], |ui| {
+            let apps: Vec<_> = st.uwp_apps.iter().take(36).collect();
+            let avail_w = ui.available_width();
+            let cols_count = if avail_w >= 1180.0 {
+                3
+            } else if avail_w >= 680.0 {
+                2
+            } else {
+                1
+            };
+
+            for chunk in apps.chunks(cols_count) {
+                let mut render_uwp_card = |ui: &mut egui::Ui, app: &UwpApp| {
+                    let mut on = self.uwp_sel.contains(&app.full_name);
+                    let rec = is_recommended_bloat(&app.name);
+                    let fill = if on {
+                        blend_dark(BG_INSET, ERR_RED, 0.14)
+                    } else {
+                        SURFACE_2
+                    };
+                    let bd = if on { ERR_RED } else { BORDER_LINE };
+                    egui::Frame::new()
+                        .fill(fill)
+                        .stroke(Stroke::new(1.0_f32, bd))
+                        .corner_radius(CornerRadius::same(11))
+                        .inner_margin(egui::Margin::symmetric(11, 8))
+                        .show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                let mut on = self.uwp_sel.contains(&app.full_name);
-                                if pill_switch(ui, &mut on) {
-                                    if on {
-                                        self.uwp_sel.insert(app.full_name.clone());
-                                    } else {
-                                        self.uwp_sel.remove(&app.full_name);
-                                    }
+                                let icon_tex = load_uwp_icon_tex(ui.ctx(), &mut self.uwp_icons, app);
+                                let (ir, _) =
+                                    ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                                if let Some(tex) = icon_tex {
+                                    ui.painter().rect_filled(
+                                        ir,
+                                        CornerRadius::same(7),
+                                        Color32::from_rgb(16, 22, 36),
+                                    );
+                                    egui::Image::new((tex.id(), Vec2::splat(24.0)))
+                                        .corner_radius(CornerRadius::same(5))
+                                        .paint_at(ui, ir.shrink(3.0));
+                                } else {
+                                    let ch = app
+                                        .display_name
+                                        .chars()
+                                        .next()
+                                        .unwrap_or('A')
+                                        .to_uppercase()
+                                        .to_string();
+                                    ui.painter().rect_filled(ir, CornerRadius::same(7), SURFACE_3);
+                                    ui.painter().text(
+                                        ir.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        ch,
+                                        f_b(13.0),
+                                        if rec { WARN_AMBER } else { ac },
+                                    );
                                 }
-                                ui.add_space(4.0);
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(&app.name).font(f_sb(12.5)).color(TEXT_MAIN),
-                                    )
-                                    .truncate(),
+
+                                ui.add_space(6.0);
+                                let txt_w = (ui.available_width() - 52.0).max(70.0);
+                                ui.allocate_ui_with_layout(
+                                    Vec2::new(txt_w, 0.0),
+                                    egui::Layout::top_down(egui::Align::LEFT),
+                                    |ui| {
+                                        ui.set_max_width(txt_w);
+                                        ui.horizontal(|ui| {
+                                            let name_w = if rec {
+                                                (txt_w - 86.0).max(40.0)
+                                            } else {
+                                                txt_w
+                                            };
+                                            ui.allocate_ui_with_layout(
+                                                Vec2::new(name_w, 0.0),
+                                                egui::Layout::left_to_right(egui::Align::Center),
+                                                |ui| {
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&app.display_name)
+                                                                .font(f_b(12.5))
+                                                                .color(TEXT_MAIN),
+                                                        )
+                                                        .truncate(),
+                                                    );
+                                                },
+                                            );
+                                            if rec {
+                                                pill_badge(ui, "Opcional", WARN_AMBER);
+                                            }
+                                        });
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(&app.name)
+                                                    .font(f_r(10.5))
+                                                    .color(TEXT_FAINT),
+                                            )
+                                            .truncate(),
+                                        );
+                                    },
+                                );
+
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if pill_switch(ui, &mut on) {
+                                            if on {
+                                                self.uwp_sel.insert(app.full_name.clone());
+                                            } else {
+                                                self.uwp_sel.remove(&app.full_name);
+                                            }
+                                        }
+                                    },
                                 );
                             });
                         });
-                    }
-                });
+                };
+
+                if cols_count == 1 {
+                    render_uwp_card(ui, chunk[0]);
+                } else {
+                    ui.columns(cols_count, |cols| {
+                        for (ci, app) in chunk.iter().enumerate() {
+                            render_uwp_card(&mut cols[ci], app);
+                        }
+                    });
+                }
                 ui.add_space(5.0);
             }
         });
